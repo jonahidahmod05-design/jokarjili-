@@ -1,0 +1,2596 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Carnival Jester Slot Machine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Hind+Siliguri:wght@600;700&family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Firebase SDKs (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      height: 100dvh;
+      background-color: #060b1c;
+      font-family: 'Hind Siliguri', 'Inter', sans-serif;
+      overflow-x: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .font-display {
+      font-family: 'Fredoka', 'Hind Siliguri', 'Inter', sans-serif;
+    }
+
+    /* ১. প্রথম ল্যান্ডিং পেজ */
+    #entry-lobby-screen {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      min-height: 620px;
+      max-height: 920px;
+      background: radial-gradient(circle at 50% 25%, #24124d 0%, #0d1636 60%, #050814 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 16px 26px 16px;
+      z-index: 60;
+      box-shadow: 0 0 60px rgba(0, 0, 0, 0.9);
+    }
+
+    /* ২. কালো স্প্ল্যাশ পেজ (৩-৪ সেকেন্ড) */
+    #black-splash-screen {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      background-color: #000000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 80;
+    }
+
+    .splash-jili-title {
+      font-family: 'Fredoka', 'Hind Siliguri', sans-serif;
+      font-size: 46px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: #fde047;
+      text-shadow: 0 0 24px rgba(250, 204, 21, 0.55);
+    }
+
+    /* ৩. মূল গেম স্টেজ */
+    #game-stage {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      min-height: 620px;
+      max-height: 920px;
+      overflow: hidden;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding-bottom: 44px;
+      background: radial-gradient(circle at 50% 20%, #1d4ed8 0%, #0d1d4d 58%, #060c22 100%);
+      box-shadow: 0 0 60px rgba(0, 0, 0, 0.9);
+    }
+
+    @keyframes raySweep {
+      0%, 100% {
+        opacity: 0.42;
+        transform: translateX(-50%) rotate(-3deg) scale(1);
+      }
+      50% {
+        opacity: 0.68;
+        transform: translateX(-50%) rotate(3deg) scale(1.05);
+      }
+    }
+
+    .spotlight-cone {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      width: 145%;
+      height: 320px;
+      transform: translateX(-50%);
+      background: conic-gradient(
+        from 180deg at 50% 0%,
+        transparent 125deg,
+        rgba(125, 211, 252, 0.14) 152deg,
+        rgba(255, 240, 175, 0.24) 180deg,
+        rgba(125, 211, 252, 0.14) 208deg,
+        transparent 235deg
+      );
+      pointer-events: none;
+      z-index: 1;
+      animation: raySweep 6s ease-in-out infinite;
+    }
+
+    @keyframes jesterBob {
+      0%, 100% { transform: translateX(-50%) translateY(0px); }
+      50% { transform: translateX(-50%) translateY(-2.5px); }
+    }
+
+    .jester-float {
+      animation: jesterBob 3.2s ease-in-out infinite;
+    }
+
+    .side-tab {
+      background: linear-gradient(180deg, #563218 0%, #2c1507 100%);
+      border: 2px solid #d49637;
+      border-left: none;
+      box-shadow: 3px 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 232, 150, 0.45);
+    }
+
+    .jili-vertical-text {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      letter-spacing: 2px;
+      background: linear-gradient(180deg, #fff3a1 0%, #f59e0b 52%, #b45309 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9));
+    }
+
+    @keyframes bonusPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 4px 10px rgba(239, 68, 68, 0.55)); }
+      50% { transform: scale(1.05); filter: drop-shadow(0 6px 16px rgba(251, 191, 36, 0.75)); }
+    }
+
+    .buy-bonus-btn {
+      animation: bonusPulse 2.4s ease-in-out infinite;
+    }
+
+    .multiplier-arch-wrap {
+      position: relative;
+      width: 97%;
+      max-width: 422px;
+      margin: 34px auto -44px auto;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    /* জোকারের ফটো সামান্য উপরে তোলা হয়েছে */
+    .jester-arch-seat {
+      position: absolute;
+      left: 50%;
+      top: -74px;
+      transform: translateX(-50%);
+      z-index: 11;
+      pointer-events: none;
+      width: 152px;
+      height: 118px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .jester-gif-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.65));
+    }
+
+    #multiplier-arch-svg {
+      position: relative;
+      z-index: 12;
+    }
+
+    .multiplier-arch-wrap #info-btn {
+      pointer-events: auto;
+      z-index: 20;
+    }
+
+    .center-active-frame {
+      filter: drop-shadow(0 0 11px rgba(250, 204, 21, 0.92));
+    }
+
+    .mult-scroll-step-flash {
+      animation: multStepFlash 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes multStepFlash {
+      0% { filter: brightness(1.45) drop-shadow(0 0 12px rgba(254, 240, 138, 0.9)); }
+      100% { filter: brightness(1) drop-shadow(0 0 8px rgba(250, 204, 21, 0.72)); }
+    }
+
+    .mult-label-active {
+      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 12px rgba(250, 204, 21, 0.72));
+    }
+
+    .slot-cabinet-frame {
+      position: relative;
+      width: 97%;
+      max-width: 422px;
+      margin: 0 auto;
+      z-index: 10;
+      padding: 6px 5px 7px 5px;
+      background: linear-gradient(180deg, #c97228 0%, #7a380e 45%, #471d05 100%);
+      border: 2.5px solid #ecc058;
+      border-radius: 14px;
+      box-shadow:
+        0 14px 28px rgba(0, 0, 0, 0.82),
+        inset 0 2px 3px rgba(255, 236, 166, 0.55),
+        inset 0 -3px 6px rgba(25, 10, 2, 0.9);
+    }
+
+    .slot-matrix-inner {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 4px;
+      align-items: center;
+      background: #240e03;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1.5px solid #965019;
+      min-height: 224px;
+    }
+
+    .reel-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 8px;
+      padding: 3px;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .reel-col[data-rows="5"] { height: 214px; }
+    .reel-col[data-rows="4"] { height: 172px; }
+    .reel-col[data-rows="3"] { height: 130px; }
+
+    .reel-col[data-col="0"],
+    .reel-col[data-col="1"] {
+      background: linear-gradient(180deg, #f3e3be 0%, #dec28c 100%);
+      border: 1.5px solid #b48a46;
+    }
+    .reel-col[data-col="2"] {
+      background: linear-gradient(180deg, #14532d 0%, #052e16 100%);
+      border: 1.5px solid #22c55e;
+    }
+    .reel-col[data-col="3"] {
+      background: linear-gradient(180deg, #1e3a8a 0%, #172554 100%);
+      border: 1.5px solid #3b82f6;
+    }
+    .reel-col[data-col="4"] {
+      background: linear-gradient(180deg, #581c87 0%, #3b0764 100%);
+      border: 1.5px solid #a855f7;
+    }
+    .reel-col[data-col="5"] {
+      background: linear-gradient(180deg, #881337 0%, #4c0519 100%);
+      border: 1.5px solid #f43f5e;
+    }
+
+    .symbol-cell {
+      flex: 1 1 0;
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      border-radius: 6px;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .reel-col[data-col="0"] .symbol-cell,
+    .reel-col[data-col="1"] .symbol-cell {
+      background: linear-gradient(180deg, #fffdf7 0%, #f5e6c4 100%);
+      border: 1.5px solid #a16207;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 #ffffff;
+    }
+
+    .reel-col[data-col="2"] .symbol-cell {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      border: 1.5px solid #86efac;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+    }
+
+    .reel-col[data-col="3"] .symbol-cell {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      border: 1.5px solid #93c5fd;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+    }
+
+    .reel-col[data-col="4"] .symbol-cell {
+      background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
+      border: 1.5px solid #d8b4fe;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+    }
+
+    .reel-col[data-col="5"] .symbol-cell {
+      background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+      border: 1.5px solid #fda4af;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+    }
+
+    @keyframes reelSpinBlur {
+      0% { transform: translateY(-10%); }
+      50% { transform: translateY(10%); }
+      100% { transform: translateY(-10%); }
+    }
+
+    .reel-spinning .symbol-cell {
+      animation: reelSpinBlur 0.14s linear infinite;
+    }
+
+    @keyframes landBounce {
+      0% { transform: translateY(-8px) scale(0.95); }
+      65% { transform: translateY(2px) scale(1.03); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    .symbol-land {
+      animation: landBounce 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes winPulse {
+      0%, 100% {
+        transform: scale(1.03);
+        box-shadow: 0 0 0 2px #fde047, 0 0 14px rgba(250, 204, 21, 0.95);
+        z-index: 4;
+      }
+      50% {
+        transform: scale(1.1);
+        box-shadow: 0 0 0 3px #ffffff, 0 0 22px rgba(254, 240, 138, 1);
+        z-index: 5;
+      }
+    }
+
+    .symbol-win {
+      animation: winPulse 0.65s ease-in-out infinite;
+      border-color: #fef08a !important;
+      z-index: 5;
+    }
+
+    .win-banner {
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95);
+    }
+
+    @keyframes spinRingRotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .spin-arrow-ring {
+      animation: spinRingRotate 7s linear infinite;
+    }
+
+    .spin-arrow-ring.fast-spin {
+      animation: spinRingRotate 0.7s linear infinite;
+    }
+
+    .spin-btn-core {
+      background: radial-gradient(circle at 35% 28%, #ff6b9d 0%, #e11d48 48%, #881337 100%);
+      box-shadow:
+        0 8px 20px rgba(0, 0, 0, 0.75),
+        0 0 22px rgba(244, 63, 94, 0.55),
+        inset 0 2px 4px rgba(255, 255, 255, 0.5),
+        inset 0 -4px 8px rgba(76, 5, 25, 0.85);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .spin-btn-core:active:not(:disabled) {
+      transform: scale(0.93);
+    }
+
+    .spin-btn-core:disabled {
+      filter: brightness(0.85);
+      cursor: not-allowed;
+    }
+
+    .ctrl-circle-btn {
+      background: linear-gradient(180deg, #4c2982 0%, #271247 100%);
+      border: 2px solid #c084fc;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.35);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .ctrl-circle-btn:active {
+      transform: scale(0.92);
+    }
+
+    .ctrl-circle-btn.active-mode {
+      border-color: #fde047;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.5);
+    }
+
+    #bet-selector-popup {
+      position: absolute;
+      left: 10px;
+      bottom: 108px;
+      width: 245px;
+      max-height: 250px;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #1e103d 0%, #0d1633 100%);
+      border: 2px solid #f59e0b;
+      border-radius: 14px;
+      padding: 8px;
+      z-index: 45;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.88);
+    }
+
+    .bet-chip-btn {
+      padding: 6px 4px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      background: rgba(15, 23, 42, 0.9);
+      color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .bet-chip-btn:hover,
+    .bet-chip-btn.selected-bet {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #090d16;
+      border-color: #fef08a;
+    }
+
+    .status-strip {
+      background: linear-gradient(180deg, rgba(6, 16, 12, 0.88) 0%, rgba(3, 8, 6, 0.96) 100%);
+      border-top: 1px solid rgba(134, 239, 172, 0.18);
+    }
+
+    .modal-backdrop {
+      background: rgba(3, 7, 18, 0.78);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- প্রথম পেজ: লিংকে ক্লিক করলে এটি ওপেন হবে -->
+  <div id="entry-lobby-screen">
+    <div class="flex items-center justify-between">
+      <span id="lobby-user-badge" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold">
+        কার্নিভাল জোকার • ঝিলি
+      </span>
+      <span class="text-xs text-slate-300 font-semibold">সার্ভার রেডি</span>
+    </div>
+
+    <div class="my-auto flex flex-col items-center text-center">
+      <div class="w-44 h-44 rounded-3xl bg-slate-900/90 border-2 border-amber-400/80 shadow-2xl overflow-hidden flex items-center justify-center p-2 mb-4">
+        <img
+          src="https://i.postimg.cc/0NRJs7h4/file-0000000075fc8211b7c04b5634ef54ef-(1).gif"
+          alt="গেমের ফটো"
+          class="w-full h-full object-contain rounded-2xl"
+        />
+      </div>
+      <h1 class="font-display text-2xl font-bold text-amber-300 tracking-wide">কার্নিভাল জোকার স্লট</h1>
+      <p id="returning-user-note" class="text-xs text-emerald-300 mt-1 font-semibold"></p>
+    </div>
+
+    <!-- একদম নিচের দিকে দুটি বাটন ও খেলুন বাটনের ঠিক বাম পাশে উপরে গেমের ফটো বক্স -->
+    <div class="relative pt-16">
+      <div class="w-24 h-20 rounded-xl bg-slate-950/95 border-2 border-amber-400 shadow-xl overflow-hidden mb-2 flex items-center justify-center">
+        <img
+          src="https://i.postimg.cc/0NRJs7h4/file-0000000075fc8211b7c04b5634ef54ef-(1).gif"
+          alt="খেলুন গেমের ফটো"
+          class="w-full h-full object-contain"
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button
+          id="play-btn"
+          type="button"
+          class="py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 via-green-500 to-teal-600 border-2 border-emerald-200 text-white font-display font-bold text-lg shadow-lg cursor-pointer active:scale-95 transition-transform"
+        >
+          খেলুন
+        </button>
+
+        <button
+          id="free-dial-btn"
+          type="button"
+          class="py-3.5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-500 to-orange-500 border-2 border-yellow-200 text-slate-950 font-display font-bold text-lg shadow-lg cursor-pointer active:scale-95 transition-transform"
+        >
+          ফ্রি ডায়াল
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- কালো পেজ: খেলুন বাটনে ক্লিক করলে ৩-৪ সেকেন্ড মাঝখানে "ঝিলি" লেখা থাকবে -->
+  <div id="black-splash-screen">
+    <div class="splash-jili-title">ঝিলি</div>
+  </div>
+
+  <!-- মূল গেম -->
+  <div id="game-stage">
+    <!-- একদম উপরের তিন কোণা বাটন: ব্যাক বাটন -->
+    <div class="relative z-30 flex justify-center pt-1">
+      <button
+        id="top-back-btn"
+        type="button"
+        aria-label="Back to User Panel"
+        title="ব্যাক বাটন"
+        class="bg-slate-950/90 hover:bg-rose-700 border border-amber-400/70 rounded-b-xl px-4 py-0.5 text-[11px] font-bold text-amber-300 tracking-wider shadow cursor-pointer active:scale-95 transition-all"
+      >
+        ▼ BACK
+      </button>
+    </div>
+
+    <div class="spotlight-cone"></div>
+
+    <svg class="absolute inset-x-0 bottom-0 w-full h-[265px] pointer-events-none z-[1]" viewBox="0 0 440 265" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="grassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#1b4332" />
+          <stop offset="35%" stop-color="#143628" />
+          <stop offset="100%" stop-color="#081711" />
+        </linearGradient>
+      </defs>
+      <path d="M 0 36 Q 110 16 220 34 Q 330 50 440 30 L 440 265 L 0 265 Z" fill="url(#grassGrad)" />
+    </svg>
+
+    <div class="relative z-20 flex items-start justify-between pt-1">
+      <div class="flex flex-col gap-1.5 shrink-0">
+        <button
+          id="jili-info-tab"
+          type="button"
+          aria-label="Game Lobby & Info"
+          class="side-tab rounded-r-xl px-1.5 py-2 flex flex-col items-center justify-center relative cursor-pointer active:scale-95 transition-transform"
+        >
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500 border border-amber-200 shadow-sm mb-1"></span>
+          <span class="jili-vertical-text font-display font-bold text-[12px] leading-none">JILI</span>
+        </button>
+
+        <button
+          id="settings-btn"
+          type="button"
+          aria-label="Game Settings"
+          class="side-tab rounded-r-xl p-1.5 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+        >
+          <svg class="w-4 h-4 text-amber-300 drop-shadow" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0 .12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex flex-col items-end pr-1.5 pt-0.5 gap-1.5 z-20 shrink-0">
+        <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-slate-950/90 border border-amber-400/80 shadow-lg whitespace-nowrap">
+          <button
+            id="balance-mode-btn"
+            type="button"
+            title="Tap to cycle Balance Presets (22.00 / 1000.00 / 0.18)"
+            class="px-1.5 py-0.5 rounded-full bg-indigo-900/90 border border-sky-300/50 text-sky-200 font-extrabold text-[9.5px] leading-none tracking-wider cursor-pointer hover:border-amber-300 transition-colors"
+          >
+            LVO
+          </button>
+          <span class="text-amber-300 font-bold text-[10.5px] leading-none">Balance</span>
+          <span id="balance-amount" class="text-white font-extrabold text-[11.5px] leading-none tabular-nums">1000.00</span>
+        </div>
+
+        <button
+          id="buy-bonus-btn"
+          type="button"
+          class="buy-bonus-btn relative w-[52px] h-[52px] flex items-center justify-center cursor-pointer"
+          aria-label="Buy Bonus Feature"
+        >
+          <svg class="w-full h-full" viewBox="0 0 90 90">
+            <defs>
+              <linearGradient id="bonusRuby" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ff4d6d" />
+                <stop offset="55%" stop-color="#c9184a" />
+                <stop offset="100%" stop-color="#590d22" />
+              </linearGradient>
+              <linearGradient id="bonusGoldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fef08a" />
+                <stop offset="50%" stop-color="#f59e0b" />
+                <stop offset="100%" stop-color="#92400e" />
+              </linearGradient>
+            </defs>
+            <polygon points="45,4 86,45 45,86 4,45" fill="url(#bonusGoldRim)" stroke="#fef9c3" stroke-width="1.5" />
+            <polygon points="45,11 79,45 45,79 11,45" fill="url(#bonusRuby)" />
+            <polygon points="45,11 66,32 45,38 24,32" fill="#ffffff" opacity="0.22" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center leading-none pointer-events-none">
+            <span class="font-display font-bold text-[10.5px] tracking-wide text-amber-200 drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)]">BUY</span>
+            <span class="font-display font-bold text-[11px] tracking-wide text-yellow-300 drop-shadow-[0_2px_3px_rgba(0,0,0,0.95)] mt-0.5">BONUS</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div class="multiplier-arch-wrap">
+      <div class="jester-arch-seat jester-float">
+        <img
+          id="jester-gif"
+          src=""
+          alt="Carnival Jester"
+          class="jester-gif-img"
+        />
+      </div>
+
+      <button
+        id="info-btn"
+        type="button"
+        aria-label="Paytable & Rules"
+        class="absolute -right-0.5 top-[45%] -translate-y-1/2 w-7 h-7 rounded-full bg-gradient-to-b from-amber-200 via-amber-500 to-amber-800 border-2 border-amber-100 shadow-lg flex items-center justify-center text-amber-950 font-serif italic font-black text-sm cursor-pointer active:scale-90 transition-transform"
+      >
+        i
+      </button>
+
+      <svg id="multiplier-arch-svg" class="w-full h-[132px] overflow-visible" viewBox="0 0 424 132" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="archGoldTrim" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#92400e" />
+            <stop offset="20%" stop-color="#fbbf24" />
+            <stop offset="50%" stop-color="#fef08a" />
+            <stop offset="80%" stop-color="#f59e0b" />
+            <stop offset="100%" stop-color="#78350f" />
+          </linearGradient>
+          <linearGradient id="unifiedRainbowRibbon" x1="0%" y1="80%" x2="100%" y2="80%">
+            <stop offset="0%" stop-color="#ef4444" />
+            <stop offset="16%" stop-color="#f97316" />
+            <stop offset="33%" stop-color="#facc15" />
+            <stop offset="50%" stop-color="#22c55e" />
+            <stop offset="67%" stop-color="#06b6d4" />
+            <stop offset="84%" stop-color="#3b82f6" />
+            <stop offset="100%" stop-color="#a855f7" />
+          </linearGradient>
+        </defs>
+
+        <path
+          d="M 2 132 L 2 98 C 2 12, 422 12, 422 98 L 422 132 L 356 132 C 356 66, 68 66, 68 132 Z"
+          fill="url(#unifiedRainbowRibbon)"
+          stroke="url(#archGoldTrim)"
+          stroke-width="3.5"
+          stroke-linejoin="round"
+        />
+
+        <path
+          d="M 10 98 C 10 21, 414 21, 414 98"
+          fill="none"
+          stroke="#ffffff"
+          stroke-opacity="0.28"
+          stroke-width="2"
+        />
+
+        <g id="multiplier-segments-layer"></g>
+
+        <g id="center-multiplier-frame" class="center-active-frame" transform="translate(212, 46)">
+          <path
+            d="M -27 -19 L -33 -19 L -33 27 L -27 27 M 27 -19 L 33 -19 L 33 27 L 27 27"
+            fill="none"
+            stroke="#fef08a"
+            stroke-width="3.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <rect
+            x="-29"
+            y="-17"
+            width="58"
+            height="42"
+            rx="8"
+            fill="rgba(255, 248, 214, 0.22)"
+            stroke="#f59e0b"
+            stroke-width="1.8"
+          />
+        </g>
+      </svg>
+    </div>
+
+    <div class="slot-cabinet-frame">
+      <div id="slot-matrix" class="slot-matrix-inner"></div>
+    </div>
+
+    <div class="win-banner relative z-10 flex items-center justify-center gap-3 py-0.5">
+      <span class="font-display font-bold text-[17px] tracking-wider text-yellow-400">WIN</span>
+      <span id="win-amount" class="font-display font-bold text-[19px] tracking-wide text-white min-w-[74px] text-left">0.00</span>
+    </div>
+
+    <!-- Bet বাটনে ক্লিক করলে বামদিকে নিচে বাজি ধরার বক্স -->
+    <div id="bet-selector-popup" class="hidden">
+      <div class="flex items-center justify-between mb-1.5 px-1">
+        <span class="text-[11px] font-bold text-amber-300">বাজি নির্বাচন করুন</span>
+        <button id="close-bet-popup-btn" type="button" class="text-xs text-rose-400 font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="bet-options-grid" class="grid grid-cols-3 gap-1.5"></div>
+    </div>
+
+    <div class="relative z-20 flex items-center justify-around px-3 pb-1.5 pt-0">
+      <div class="flex flex-col items-center">
+        <button
+          id="bet-btn"
+          type="button"
+          aria-label="Change Bet Amount"
+          class="ctrl-circle-btn w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
+        >
+          <svg class="w-6 h-6 text-emerald-300" viewBox="0 0 24 24" fill="currentColor">
+            <ellipse cx="12" cy="6" rx="7.5" ry="3" fill="#6ee7b7" />
+            <path d="M4.5 6v3.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V6c0 1.66-3.36 3-7.5 3S4.5 7.66 4.5 6z" fill="#34d399" />
+            <path d="M4.5 11v3.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V11c0 1.66-3.36 3-7.5 3S4.5 12.66 4.5 11z" fill="#10b981" />
+            <path d="M4.5 16v2.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V16c0 1.66-3.36 3-7.5 3S4.5 17.66 4.5 16z" fill="#059669" />
+            <circle cx="17.5" cy="6.5" r="4" fill="#fde047" stroke="#78350f" stroke-width="1" />
+            <path d="M17.5 4.8v3.4M15.8 6.5h3.4" stroke="#78350f" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+        </button>
+        <span id="bet-label" class="text-white font-bold text-xs mt-1 drop-shadow">Bet 3</span>
+      </div>
+
+      <div class="relative w-[82px] h-[82px] flex items-center justify-center">
+        <svg id="spin-ring-svg" class="spin-arrow-ring absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100">
+          <defs>
+            <linearGradient id="ringGold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="50%" stop-color="#f59e0b" />
+              <stop offset="100%" stop-color="#d97706" />
+            </linearGradient>
+          </defs>
+          <path d="M 18 46 A 34 34 0 0 1 78 28" fill="none" stroke="url(#ringGold)" stroke-width="4.5" stroke-linecap="round" />
+          <polygon points="75,21 86,33 70,35" fill="#fde047" />
+          <path d="M 82 54 A 34 34 0 0 1 22 72" fill="none" stroke="url(#ringGold)" stroke-width="4.5" stroke-linecap="round" />
+          <polygon points="25,79 14,67 30,65" fill="#fde047" />
+        </svg>
+
+        <button
+          id="spin-btn"
+          type="button"
+          aria-label="Spin Reels"
+          class="spin-btn-core w-[62px] h-[62px] rounded-full flex items-center justify-center cursor-pointer relative z-10"
+        >
+          <span class="font-display font-bold text-[19px] tracking-wider text-yellow-300 drop-shadow-[0_2px_3px_rgba(0,0,0,0.85)]">
+            JILI
+          </span>
+        </button>
+      </div>
+
+      <div class="flex items-start gap-2">
+        <div class="flex flex-col items-center">
+          <button
+            id="auto-btn"
+            type="button"
+            aria-label="Toggle Auto Spin"
+            class="ctrl-circle-btn w-11 h-11 rounded-full flex flex-col items-center justify-center cursor-pointer relative"
+          >
+            <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+              <path d="M12 8v4l2.5 1.5" />
+            </svg>
+            <span id="auto-count-badge" class="hidden text-[9px] font-extrabold text-yellow-200 leading-none mt-0.5"></span>
+          </button>
+          <span class="text-[10px] text-slate-300/90 font-medium mt-1 whitespace-nowrap">Hold for setting</span>
+        </div>
+
+        <div class="flex flex-col items-center">
+          <button
+            id="turbo-btn"
+            type="button"
+            aria-label="Toggle Turbo Spin"
+            class="ctrl-circle-btn w-10 h-10 rounded-full flex items-center justify-center cursor-pointer"
+          >
+            <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z" />
+            </svg>
+          </button>
+          <div id="turbo-pill" class="w-11 h-2.5 rounded-full bg-amber-950/90 border border-amber-500/50 mt-1 overflow-hidden">
+            <div id="turbo-pill-fill" class="h-full w-0 bg-gradient-to-r from-amber-400 to-yellow-200 transition-all duration-200"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-strip relative z-20 flex items-center justify-end px-3 py-1 text-xs">
+      <div class="flex items-center gap-1.5" title="Connection Strong">
+        <svg class="w-4 h-4 text-emerald-400 drop-shadow" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 18c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm-4.9-2.3l1.4 1.4C9.4 16.4 10.6 16 12 16s2.6.4 3.5 1.1l1.4-1.4C15.6 14.6 13.9 14 12 14s-3.6.6-4.9 1.7zm-2.8-2.8l1.4 1.4C7.7 12.9 9.7 12 12 12s4.3.9 6.3 2.3l1.4-1.4C17.3 11 14.8 10 12 10s-5.3 1-7.7 2.9zm-2.8-2.8l1.4 1.4C5.7 9.9 8.7 8.5 12 8.5s6.3 1.4 9.1 3.2l1.4-1.4C19.3 8.1 15.8 6.5 12 6.5S4.7 8.1 1.5 10.1z" />
+        </svg>
+      </div>
+    </div>
+
+    <div id="modal-overlay" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div id="modal-card" class="w-full max-w-[390px] rounded-2xl bg-gradient-to-b from-indigo-950 via-slate-900 to-slate-950 border-2 border-amber-400/80 shadow-2xl text-white overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-amber-700/40 via-purple-800/40 to-amber-700/40 border-b border-amber-400/30">
+          <h2 id="modal-title" class="font-display font-bold text-lg text-amber-300 tracking-wide">Game Info</h2>
+          <button id="modal-close-btn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-rose-600 text-white font-bold flex items-center justify-center cursor-pointer transition-colors">
+            ✕
+          </button>
+        </div>
+        <div id="modal-body" class="p-4 text-sm space-y-3 max-h-[75dvh] overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyC0oyxmcovJ2HeCIrH-5ycLyeNV-Eb4AJU",
+        authDomain: "facebook-boost-and-post.firebaseapp.com",
+        projectId: "facebook-boost-and-post",
+        storageBucket: "facebook-boost-and-post.firebasestorage.app",
+        messagingSenderId: "575755901748",
+        appId: "1:575755901748:web:847b8d735579a60d6c6361",
+        measurementId: "G-Q040B1EW8M"
+      };
+
+      let db = null;
+      try {
+        if (window.firebase) {
+          if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+          }
+          db = firebase.firestore();
+        }
+      } catch (e) {
+        console.log("Firebase init fallback:", e);
+      }
+
+      const ADMIN_PIN = "1234";
+      const JESTER_GIF_URL = 'https://i.postimg.cc/0NRJs7h4/file-0000000075fc8211b7c04b5634ef54ef-(1).gif';
+      const COLUMN_ROW_COUNTS = [3, 4, 5, 5, 4, 3];
+      const SYMBOL_IDS = ['K', 'A', 'MARACAS', 'HAT', 'DRUM', 'MONKEY'];
+
+      const ARCH_SEQUENCE = ['5000', '2000', '1', '2', '4', '8'];
+      const CENTER_SEQ_INDEX = ARCH_SEQUENCE.indexOf('1');
+
+      const BET_OPTIONS = [
+        1, 2, 3, 4, 5, 6,
+        10, 15, 20, 30,
+        40, 50, 60, 70,
+        80, 90, 100,
+        200, 300, 400,
+        500, 600, 700,
+        800, 900, 1000
+      ];
+
+      const BALANCE_PRESETS = [22.00, 1000.00, 0.18];
+
+      const DEFAULT_CARD_VALUES = {
+        K: 0.30,
+        A: 1.50,
+        MARACAS: 0.35,
+        HAT: 0.20,
+        DRUM: 0.10,
+        MONKEY: 0.75
+      };
+
+      const DEFAULT_BET_MULTIPLIERS = {
+        1: '2', 2: '2', 3: '2', 4: '2', 5: '4', 6: '4',
+        10: '4', 15: '4', 20: '4', 30: '4',
+        40: '8', 50: '8', 60: '8', 70: '8',
+        80: '8', 90: '8', 100: '8',
+        200: '8', 300: '8', 400: '8',
+        500: '2000', 600: '2000', 700: '2000',
+        800: '5000', 900: '5000', 1000: '5000'
+      };
+
+      const SYMBOL_LABELS = {
+        K: 'Royal K',
+        A: 'Royal A',
+        MARACAS: 'Maracas',
+        HAT: 'Jester Hat',
+        DRUM: 'Carnival Drum',
+        MONKEY: 'Chimp Musician'
+      };
+
+      const state = {
+        balance: 1000.00,
+        balancePresetIndex: 1,
+        betIndex: 2,
+        winAmount: 0.00,
+        isSpinning: false,
+        isScrollingMult: false,
+        turbo: false,
+        autoSpinsRemaining: 0,
+        soundEnabled: true,
+        centerMultiplierIndex: CENTER_SEQ_INDEX,
+        centerMultiplierValue: 1,
+        cardValues: Object.assign({}, DEFAULT_CARD_VALUES),
+        betMultipliers: Object.assign({}, DEFAULT_BET_MULTIPLIERS),
+        grid: [],
+        userProfile: null,
+        externalUserData: {
+          userName: '',
+          userBalance: null,
+          userPassword: '',
+          userPhone: '',
+          userNumber: '',
+          mainDocId: ''
+        }
+      };
+
+      let autoTimerId = null;
+      let holdAutoTimerId = null;
+
+      function extractIncomingUserData() {
+        const params = new URLSearchParams(window.location.search || '');
+        const hashStr = (window.location.hash || '').replace(/^#/, '');
+        const hashParams = new URLSearchParams(hashStr.includes('=') ? hashStr : '');
+
+        function pickParam(names) {
+          for (const key of names) {
+            if (params.has(key) && params.get(key) !== '') return params.get(key);
+            if (hashParams.has(key) && hashParams.get(key) !== '') return hashParams.get(key);
+          }
+          return null;
+        }
+
+        let storedPanel = null;
+        try {
+          const rawPanel = localStorage.getItem('user_panel_game_payload') || localStorage.getItem('user_data');
+          if (rawPanel) storedPanel = JSON.parse(rawPanel);
+        } catch (_) {}
+
+        const uName = pickParam(['username', 'userName', 'user_name', 'name', 'ইউজার নেম', 'ইউজারনেম']) ||
+          (storedPanel && (storedPanel.userName || storedPanel.username || storedPanel.name)) || '';
+
+        const uBalRaw = pickParam(['balance', 'userBalance', 'user_balance', 'mainBalance', 'ইউজার ব্যালেন্স', 'ব্যালেন্স']) ??
+          (storedPanel && (storedPanel.userBalance ?? storedPanel.balance));
+
+        const uPass = pickParam(['password', 'userPassword', 'user_password', 'pass', 'ইউজার পাসওয়ার্ড', 'পাসওয়ার্ড']) ||
+          (storedPanel && (storedPanel.userPassword || storedPanel.password)) || '';
+
+        const uPhone = pickParam(['phone', 'userPhone', 'user_phone', 'ইউজার ফোন', 'ফোন']) ||
+          (storedPanel && (storedPanel.userPhone || storedPanel.phone)) || '';
+
+        const uNumber = pickParam(['number', 'userNumber', 'user_number', 'mobile', 'ইউজার নাম্বার', 'নাম্বার']) ||
+          (storedPanel && (storedPanel.userNumber || storedPanel.number || storedPanel.mobile)) || '';
+
+        const docId = pickParam(['uid', 'id', 'docId']) ||
+          (storedPanel && (storedPanel.uid || storedPanel.id || storedPanel.docId)) || '';
+
+        if (uName) state.externalUserData.userName = String(uName);
+        if (uPass) state.externalUserData.userPassword = String(uPass);
+        if (uPhone) state.externalUserData.userPhone = String(uPhone);
+        if (uNumber) state.externalUserData.userNumber = String(uNumber);
+        if (docId) state.externalUserData.mainDocId = String(docId);
+
+        if (uBalRaw !== null && uBalRaw !== undefined && uBalRaw !== '') {
+          const parsedBal = parseFloat(uBalRaw);
+          if (Number.isFinite(parsedBal) && parsedBal >= 0) {
+            state.externalUserData.userBalance = Number(parsedBal.toFixed(2));
+            state.balance = state.externalUserData.userBalance;
+          }
+        }
+      }
+
+      // ইউজারের লিংকে ঢোকা, বাজি ধরা ও খেলার ডকুমেন্ট সংরক্ষণ
+      function saveUserActivityDocument(eventType, extra = {}) {
+        if (!state.userProfile) return;
+        const docRecord = Object.assign({
+          userId: state.userProfile.userId,
+          userName: state.userProfile.userName,
+          userPhone: state.externalUserData.userPhone || state.userProfile.userPhone || '',
+          userNumber: state.externalUserData.userNumber || state.userProfile.userNumber || '',
+          isReturning: !!state.userProfile.isReturning,
+          eventType: eventType,
+          selectedBet: getCurrentBet(),
+          balance: Number(state.balance),
+          timestamp: Date.now()
+        }, extra);
+
+        try {
+          const historyKey = 'jili_user_docs_' + state.userProfile.userId;
+          const existing = JSON.parse(localStorage.getItem(historyKey) || '[]');
+          existing.unshift(docRecord);
+          localStorage.setItem(historyKey, JSON.stringify(existing.slice(0, 50)));
+        } catch (_) {}
+
+        if (db) {
+          db.collection('slot_user_records').add(docRecord).catch(() => {});
+        }
+      }
+
+      function syncMainAccountBalanceToFirebase(newBalance, deltaAmount = 0) {
+        const roundedBal = Number(Number(newBalance || 0).toFixed(2));
+        state.balance = roundedBal;
+        state.externalUserData.userBalance = roundedBal;
+
+        try {
+          const existing = JSON.parse(localStorage.getItem('user_panel_game_payload') || '{}');
+          existing.userBalance = roundedBal;
+          existing.balance = roundedBal;
+          localStorage.setItem('user_panel_game_payload', JSON.stringify(existing));
+        } catch (_) {}
+
+        if (window.parent && window.parent !== window) {
+          try {
+            window.parent.postMessage({
+              type: 'GAME_BALANCE_UPDATE',
+              userName: state.externalUserData.userName || (state.userProfile && state.userProfile.userName) || '',
+              userPhone: state.externalUserData.userPhone || '',
+              userNumber: state.externalUserData.userNumber || '',
+              userBalance: roundedBal,
+              balance: roundedBal,
+              delta: Number(deltaAmount)
+            }, '*');
+          } catch (_) {}
+        }
+
+        if (!db) return;
+
+        const targetDocId = state.externalUserData.mainDocId ||
+          (state.externalUserData.userPhone ? 'phone_' + state.externalUserData.userPhone : '') ||
+          (state.externalUserData.userNumber ? 'num_' + state.externalUserData.userNumber : '') ||
+          (state.userProfile && state.userProfile.userId);
+
+        const mainPayload = {
+          userName: state.externalUserData.userName || (state.userProfile && state.userProfile.userName) || '',
+          userBalance: roundedBal,
+          balance: roundedBal,
+          userPassword: state.externalUserData.userPassword || '',
+          userPhone: state.externalUserData.userPhone || '',
+          userNumber: state.externalUserData.userNumber || '',
+          lastBalanceDelta: Number(deltaAmount),
+          updatedAt: Date.now()
+        };
+
+        if (targetDocId) {
+          db.collection('users').doc(targetDocId).set(mainPayload, { merge: true }).catch(() => {});
+        }
+        if (state.userProfile && state.userProfile.userId) {
+          db.collection('slot_users').doc(state.userProfile.userId).set(mainPayload, { merge: true }).catch(() => {});
+        }
+      }
+
+      function handleTopBackButton() {
+        syncUserToFirebase({
+          status: 'clicked_back',
+          lastAction: 'clicked_top_back_button'
+        });
+
+        const lobbyEl = document.getElementById('entry-lobby-screen');
+        const splashEl = document.getElementById('black-splash-screen');
+        const gameEl = document.getElementById('game-stage');
+
+        if (window.parent && window.parent !== window) {
+          try {
+            window.parent.postMessage({ type: 'GAME_BACK_BUTTON', action: 'back' }, '*');
+          } catch (_) {}
+        }
+
+        if (gameEl) gameEl.style.display = 'none';
+        if (splashEl) splashEl.style.display = 'none';
+        if (lobbyEl) lobbyEl.style.display = 'flex';
+      }
+
+      function initUserIdentity() {
+        let profile = null;
+        try {
+          const raw = localStorage.getItem('jili_slot_user_profile_v1');
+          if (raw) profile = JSON.parse(raw);
+        } catch (_) {}
+
+        const passedName = state.externalUserData.userName;
+
+        if (!profile || !profile.userId) {
+          const randomNum = Math.floor(1000 + Math.random() * 9000);
+          profile = {
+            userId: 'USR_' + Date.now().toString(36).toUpperCase() + '_' + randomNum,
+            userName: passedName || ('User-' + randomNum),
+            userPhone: state.externalUserData.userPhone || '',
+            userNumber: state.externalUserData.userNumber || '',
+            userPassword: state.externalUserData.userPassword || '',
+            visitCount: 1,
+            isReturning: false,
+            lastAction: 'entered_via_link',
+            lastClickedBet: 3,
+            lastSpinBet: 0,
+            lastWinAmount: 0,
+            totalSpins: 0,
+            // প্রতি ইউজারের আলাদা ১০ বাজিতে উইন, কয় জাত মিলবে ও গুণ
+            userWinsPer10: 3,
+            userMatchTypes: 1,
+            userMultiplier: '2',
+            userCycleSpins: 0,
+            updatedAt: Date.now()
+          };
+        } else {
+          if (passedName) profile.userName = passedName;
+          if (state.externalUserData.userPhone) profile.userPhone = state.externalUserData.userPhone;
+          if (state.externalUserData.userNumber) profile.userNumber = state.externalUserData.userNumber;
+          if (state.externalUserData.userPassword) profile.userPassword = state.externalUserData.userPassword;
+          if (profile.userWinsPer10 === undefined) profile.userWinsPer10 = 3;
+          if (profile.userMatchTypes === undefined) profile.userMatchTypes = 1;
+          if (!profile.userMultiplier) profile.userMultiplier = '2';
+          if (profile.userCycleSpins === undefined) profile.userCycleSpins = 0;
+          profile.visitCount = (profile.visitCount || 1) + 1;
+          profile.isReturning = true;
+          profile.updatedAt = Date.now();
+        }
+
+        state.userProfile = profile;
+        try {
+          localStorage.setItem('jili_slot_user_profile_v1', JSON.stringify(profile));
+        } catch (_) {}
+
+        const badgeEl = document.getElementById('lobby-user-badge');
+        const noteEl = document.getElementById('returning-user-note');
+        if (badgeEl) {
+          badgeEl.textContent = `${profile.userName} • ${profile.isReturning ? 'পুরনো ইউজার' : 'নতুন ইউজার'}`;
+        }
+        if (noteEl) {
+          noteEl.textContent = profile.isReturning
+            ? `স্বাগতম! গেম আপনাকে চিনেছে — আপনি আগেও খেলেছেন (${profile.visitCount} বার ভিজিট)`
+            : 'নতুন ইউজার প্রোফাইল ও ডকুমেন্ট তৈরি হয়েছে';
+        }
+
+        syncUserToFirebase({ status: 'in_lobby', userBalance: state.balance, balance: state.balance });
+        saveUserActivityDocument('entered_link', { visitCount: profile.visitCount });
+      }
+
+      function syncUserToFirebase(extra = {}) {
+        if (!db || !state.userProfile) return Promise.resolve();
+        const docData = Object.assign({}, state.userProfile, extra, {
+          userBalance: state.balance,
+          balance: state.balance,
+          updatedAt: Date.now()
+        });
+        try {
+          localStorage.setItem('jili_slot_user_profile_v1', JSON.stringify(docData));
+          state.userProfile = docData;
+        } catch (_) {}
+
+        return db.collection('slot_users').doc(docData.userId).set(docData, { merge: true }).catch(() => {});
+      }
+
+      function recordSpinLogToFirebase(betAmt, winAmt, multUsed, matchTypesCount) {
+        if (!db || !state.userProfile) return;
+        const logEntry = {
+          userId: state.userProfile.userId,
+          userName: state.userProfile.userName,
+          userPhone: state.externalUserData.userPhone || state.userProfile.userPhone || '',
+          userNumber: state.externalUserData.userNumber || state.userProfile.userNumber || '',
+          isReturning: !!state.userProfile.isReturning,
+          betAmount: Number(betAmt),
+          winAmount: Number(winAmt),
+          currentBalance: Number(state.balance),
+          multiplier: String(multUsed || '1'),
+          matchTypes: Number(matchTypesCount || 1),
+          cardValuesSnapshot: Object.assign({}, state.cardValues),
+          createdAt: Date.now()
+        };
+
+        db.collection('slot_spin_logs').add(logEntry).catch(() => {});
+        saveUserActivityDocument('spin_completed', {
+          betAmount: Number(betAmt),
+          winAmount: Number(winAmt),
+          multiplier: String(multUsed || '1'),
+          matchTypes: Number(matchTypesCount || 1)
+        });
+        syncUserToFirebase({
+          status: 'playing',
+          lastAction: 'spin',
+          lastSpinBet: Number(betAmt),
+          lastWinAmount: Number(winAmt),
+          totalSpins: (state.userProfile.totalSpins || 0) + 1
+        });
+      }
+
+      function startPlayWithBlackSplash() {
+        syncUserToFirebase({
+          status: 'clicked_play',
+          lastAction: 'clicked_play_button',
+          lastClickedBet: getCurrentBet()
+        });
+        saveUserActivityDocument('clicked_play_button', { clickedBet: getCurrentBet() });
+
+        const lobbyEl = document.getElementById('entry-lobby-screen');
+        const splashEl = document.getElementById('black-splash-screen');
+        const gameEl = document.getElementById('game-stage');
+
+        if (lobbyEl) lobbyEl.style.display = 'none';
+        if (splashEl) splashEl.style.display = 'flex';
+        if (gameEl) gameEl.style.display = 'none';
+
+        setTimeout(() => {
+          if (splashEl) splashEl.style.display = 'none';
+          if (gameEl) gameEl.style.display = 'flex';
+          syncUserToFirebase({ status: 'in_game', lastAction: 'entered_main_game' });
+          updateHUD();
+        }, 3500);
+      }
+
+      function startFreeDialGame() {
+        syncUserToFirebase({
+          status: 'free_dial',
+          lastAction: 'clicked_free_dial',
+          lastClickedBet: getCurrentBet()
+        });
+        saveUserActivityDocument('clicked_free_dial', { clickedBet: getCurrentBet() });
+
+        const lobbyEl = document.getElementById('entry-lobby-screen');
+        const splashEl = document.getElementById('black-splash-screen');
+        const gameEl = document.getElementById('game-stage');
+
+        if (state.externalUserData.userBalance === null) {
+          state.balance = 1000.00;
+        }
+        if (splashEl) splashEl.style.display = 'none';
+        if (lobbyEl) lobbyEl.style.display = 'none';
+        if (gameEl) gameEl.style.display = 'flex';
+        updateHUD();
+      }
+
+      function applyConfigObject(data) {
+        if (!data || typeof data !== 'object') return;
+        if (data.cardValues && typeof data.cardValues === 'object') {
+          state.cardValues = Object.assign({}, DEFAULT_CARD_VALUES, data.cardValues);
+        }
+        if (data.betMultipliers && typeof data.betMultipliers === 'object') {
+          state.betMultipliers = Object.assign({}, DEFAULT_BET_MULTIPLIERS, data.betMultipliers);
+        }
+      }
+
+      // প্রতিটি বাজিতে ১ সেকেন্ডের মধ্যে নির্দিষ্ট ইউজারের প্রোফাইল ও অ্যাডমিন সেটিং চেক করবে
+      async function fetchFreshUserAndConfigWithinOneSecond(betAmount) {
+        try {
+          const savedLocal = localStorage.getItem('slot_admin_config_v1');
+          if (savedLocal) {
+            applyConfigObject(JSON.parse(savedLocal));
+          }
+          const savedProfile = localStorage.getItem('jili_slot_user_profile_v1');
+          if (savedProfile && state.userProfile) {
+            const pData = JSON.parse(savedProfile);
+            if (pData.userWinsPer10 !== undefined) state.userProfile.userWinsPer10 = Number(pData.userWinsPer10);
+            if (pData.userMatchTypes !== undefined) state.userProfile.userMatchTypes = Number(pData.userMatchTypes);
+            if (pData.userMultiplier) state.userProfile.userMultiplier = String(pData.userMultiplier);
+            if (pData.userCycleSpins !== undefined) state.userProfile.userCycleSpins = Number(pData.userCycleSpins);
+          }
+        } catch (_) {}
+
+        if (db && state.userProfile && state.userProfile.userId) {
+          try {
+            const timeoutPromise = new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('timeout_1000ms')), 1000)
+            );
+
+            const configPromise = db.collection('settings').doc('slot_admin_config').get({ source: 'server' });
+            const userPromise = db.collection('slot_users').doc(state.userProfile.userId).get({ source: 'server' });
+
+            const [cfgSnap, usrSnap] = await Promise.race([
+              Promise.all([configPromise, userPromise]),
+              timeoutPromise
+            ]);
+
+            if (cfgSnap && cfgSnap.exists && cfgSnap.data()) {
+              applyConfigObject(cfgSnap.data());
+              localStorage.setItem('slot_admin_config_v1', JSON.stringify({
+                cardValues: state.cardValues,
+                betMultipliers: state.betMultipliers
+              }));
+            }
+
+            if (usrSnap && usrSnap.exists && usrSnap.data()) {
+              const u = usrSnap.data();
+              if (u.userWinsPer10 !== undefined) state.userProfile.userWinsPer10 = Number(u.userWinsPer10);
+              if (u.userMatchTypes !== undefined) state.userProfile.userMatchTypes = Number(u.userMatchTypes);
+              if (u.userMultiplier) state.userProfile.userMultiplier = String(u.userMultiplier);
+              if (u.userCycleSpins !== undefined) state.userProfile.userCycleSpins = Number(u.userCycleSpins);
+              localStorage.setItem('jili_slot_user_profile_v1', JSON.stringify(state.userProfile));
+            }
+          } catch (_) {}
+        }
+
+        const betKey = String(betAmount || 1);
+        const betDefaultMult = state.betMultipliers[betKey] ?? state.betMultipliers[betAmount] ?? DEFAULT_BET_MULTIPLIERS[betKey] ?? '2';
+        const rawUserMult = (state.userProfile && state.userProfile.userMultiplier) || betDefaultMult;
+        const multStr = ARCH_SEQUENCE.includes(String(rawUserMult)) ? String(rawUserMult) : '2';
+
+        const winsIn10Raw = parseInt(state.userProfile ? state.userProfile.userWinsPer10 : 3, 10);
+        const winsIn10 = Number.isFinite(winsIn10Raw) ? Math.max(0, Math.min(10, winsIn10Raw)) : 3;
+
+        const matchTypesRaw = parseInt(state.userProfile ? state.userProfile.userMatchTypes : 1, 10);
+        const matchTypes = Number.isFinite(matchTypesRaw) ? Math.max(1, Math.min(6, matchTypesRaw)) : 1;
+
+        const prevCycleSpins = Number(state.userProfile ? (state.userProfile.userCycleSpins || 0) : 0);
+        const posIn10 = prevCycleSpins % 10; // 0..9
+        const nextCycleSpins = prevCycleSpins + 1;
+
+        if (state.userProfile) {
+          state.userProfile.userCycleSpins = nextCycleSpins;
+          try {
+            localStorage.setItem('jili_slot_user_profile_v1', JSON.stringify(state.userProfile));
+          } catch (_) {}
+          if (db) {
+            db.collection('slot_users').doc(state.userProfile.userId).set({
+              userCycleSpins: nextCycleSpins,
+              updatedAt: Date.now()
+            }, { merge: true }).catch(() => {});
+          }
+        }
+
+        // প্রতি ১০ বাজিতে অ্যাডমিনের সেট করা সংখ্যা অনুযায়ী উইন হবে
+        const shouldWinThisSpin = posIn10 < winsIn10;
+
+        return {
+          multStr: multStr,
+          shouldWinThisSpin: shouldWinThisSpin,
+          matchTypes: matchTypes
+        };
+      }
+
+      // নির্দিষ্ট ইউজারের নির্ধারিত সংখ্যক জাতের তাস/কার্ড মিলিয়ে উইন বা নন-উইন গ্রিড তৈরি
+      function buildOutcomeGrid(shouldWinThisSpin, matchTypes) {
+        const resultGrid = COLUMN_ROW_COUNTS.map((rCount, cIdx) => {
+          const arr = [];
+          for (let r = 0; r < rCount; r++) {
+            arr.push(randomSymbol(cIdx));
+          }
+          return arr;
+        });
+
+        if (!shouldWinThisSpin) {
+          for (let c = 0; c < COLUMN_ROW_COUNTS.length; c++) {
+            for (let r = 0; r < COLUMN_ROW_COUNTS[c]; r++) {
+              const bannedSym = SYMBOL_IDS[(c + r) % SYMBOL_IDS.length];
+              if (c >= 2 && resultGrid[c][r] === bannedSym) {
+                resultGrid[c][r] = SYMBOL_IDS[(c + r + 1) % SYMBOL_IDS.length];
+              }
+            }
+          }
+          for (let r = 0; r < 3; r++) {
+            if (resultGrid[0][r] === resultGrid[1][r] && resultGrid[1][r] === resultGrid[2][r]) {
+              resultGrid[2][r] = SYMBOL_IDS[(SYMBOL_IDS.indexOf(resultGrid[2][r]) + 1) % SYMBOL_IDS.length];
+            }
+          }
+          return resultGrid;
+        }
+
+        const shuffledSyms = SYMBOL_IDS.slice().sort(() => Math.random() - 0.5);
+        const winningSyms = shuffledSyms.slice(0, matchTypes);
+        const nonWinningSyms = shuffledSyms.slice(matchTypes);
+
+        for (let c = 0; c < COLUMN_ROW_COUNTS.length; c++) {
+          for (let r = 0; r < COLUMN_ROW_COUNTS[c]; r++) {
+            if (nonWinningSyms.length > 0) {
+              resultGrid[c][r] = nonWinningSyms[(c * 3 + r) % nonWinningSyms.length];
+            } else {
+              resultGrid[c][r] = winningSyms[(c + r) % winningSyms.length];
+            }
+          }
+        }
+
+        winningSyms.forEach((sym, idx) => {
+          const rowTarget = idx % 3;
+          resultGrid[0][rowTarget] = sym;
+          resultGrid[1][rowTarget] = sym;
+          resultGrid[2][rowTarget] = sym;
+        });
+
+        return resultGrid;
+      }
+
+      function saveAdminConfig() {
+        const payload = {
+          cardValues: Object.assign({}, state.cardValues),
+          betMultipliers: Object.assign({}, state.betMultipliers),
+          updatedAt: Date.now()
+        };
+        try {
+          localStorage.setItem('slot_admin_config_v1', JSON.stringify(payload));
+        } catch (_) {}
+
+        if (db) {
+          return db.collection('settings').doc('slot_admin_config').set(payload, { merge: true });
+        }
+        return Promise.resolve();
+      }
+
+      const SoundFX = (() => {
+        let ctx = null;
+        function ensureContext() {
+          if (!state.soundEnabled) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+        function playTick(pitch = 520) {
+          const audio = ensureContext();
+          if (!audio) return;
+          try {
+            const osc = audio.createOscillator();
+            const gain = audio.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(pitch, audio.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(pitch * 0.65, audio.currentTime + 0.045);
+            gain.gain.setValueAtTime(0.08, audio.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.045);
+            osc.connect(gain);
+            gain.connect(audio.destination);
+            osc.start();
+            osc.stop(audio.currentTime + 0.05);
+          } catch (_) {}
+        }
+        function playStop(colIdx) {
+          const audio = ensureContext();
+          if (!audio) return;
+          try {
+            const osc = audio.createOscillator();
+            const gain = audio.createGain();
+            osc.type = 'sine';
+            const baseFreq = 190 + colIdx * 24;
+            osc.frequency.setValueAtTime(baseFreq, audio.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(85, audio.currentTime + 0.09);
+            gain.gain.setValueAtTime(0.16, audio.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.095);
+            osc.connect(gain);
+            gain.connect(audio.destination);
+            osc.start();
+            osc.stop(audio.currentTime + 0.1);
+          } catch (_) {}
+        }
+        function playWin(isBig = false) {
+          const audio = ensureContext();
+          if (!audio) return;
+          try {
+            const notes = isBig ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [523.25, 659.25, 783.99];
+            notes.forEach((freq, idx) => {
+              const osc = audio.createOscillator();
+              const gain = audio.createGain();
+              osc.type = 'triangle';
+              const start = audio.currentTime + idx * 0.09;
+              osc.frequency.setValueAtTime(freq, start);
+              gain.gain.setValueAtTime(0.001, start);
+              gain.gain.linearRampToValueAtTime(0.14, start + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, start + 0.26);
+              osc.connect(gain);
+              gain.connect(audio.destination);
+              osc.start(start);
+              osc.stop(start + 0.28);
+            });
+          } catch (_) {}
+        }
+        return { playTick, playStop, playWin };
+      })();
+
+      function createSymbolSVG(symbolId) {
+        switch (symbolId) {
+          case 'K':
+            return `<svg viewBox="0 0 64 52" class="w-[82%] h-[82%]"><text x="32" y="42" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="38" fill="#9333ea" stroke="#4c1d95" stroke-width="2">K</text></svg>`;
+          case 'A':
+            return `<svg viewBox="0 0 64 52" class="w-[82%] h-[82%]"><text x="32" y="42" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="38" fill="#b45309" stroke="#451a03" stroke-width="2">A</text></svg>`;
+          case 'MARACAS':
+            return `
+              <svg viewBox="0 0 64 52" class="w-[88%] h-[88%]">
+                <g transform="translate(22, 27) rotate(-28)">
+                  <rect x="-2.5" y="4" width="5" height="15" rx="2" fill="#fde68a" stroke="#78350f" stroke-width="1" />
+                  <ellipse cx="0" cy="-4" rx="10" ry="12" fill="#22c55e" stroke="#14532d" stroke-width="1.5" />
+                  <polygon points="0,-9 1.6,-5 5.8,-5 2.4,-2.4 3.7,1.8 0,-0.8 -3.7,1.8 -2.4,-2.4 -5.8,-5 -1.6,-5" fill="#fef08a" />
+                </g>
+                <g transform="translate(41, 26) rotate(22)">
+                  <rect x="-2.5" y="4" width="5" height="15" rx="2" fill="#fde68a" stroke="#78350f" stroke-width="1" />
+                  <ellipse cx="0" cy="-4" rx="10" ry="12" fill="#4ade80" stroke="#14532d" stroke-width="1.5" />
+                  <polygon points="0,-9 1.6,-5 5.8,-5 2.4,-2.4 3.7,1.8 0,-0.8 -3.7,1.8 -2.4,-2.4 -5.8,-5 -1.6,-5" fill="#fef08a" />
+                </g>
+              </svg>`;
+          case 'HAT':
+            return `
+              <svg viewBox="0 0 64 52" class="w-[88%] h-[88%]">
+                <path d="M 12 36 Q 22 10 35 16 Q 48 8 53 34 Q 33 28 12 36 Z" fill="#38bdf8" stroke="#1e3a8a" stroke-width="1.5" />
+                <path d="M 22 28 Q 34 12 45 30" fill="none" stroke="#facc15" stroke-width="4" stroke-linecap="round" />
+                <path d="M 10 36 Q 32 43 55 34 L 52 40 Q 32 47 13 40 Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.2" />
+                <circle cx="12" cy="36" r="4" fill="#facc15" stroke="#78350f" stroke-width="1" />
+                <circle cx="35" cy="14" r="4" fill="#facc15" stroke="#78350f" stroke-width="1" />
+                <circle cx="53" cy="34" r="4" fill="#facc15" stroke="#78350f" stroke-width="1" />
+              </svg>`;
+          case 'DRUM':
+            return `
+              <svg viewBox="0 0 64 52" class="w-[88%] h-[88%]">
+                <line x1="16" y1="8" x2="29" y2="21" stroke="#fde68a" stroke-width="3" stroke-linecap="round" />
+                <circle cx="15" cy="7" r="4" fill="#ec4899" />
+                <line x1="48" y1="8" x2="35" y2="21" stroke="#fde68a" stroke-width="3" stroke-linecap="round" />
+                <circle cx="49" cy="7" r="4" fill="#ec4899" />
+                <ellipse cx="32" cy="21" rx="18" ry="6" fill="#fef9c3" stroke="#b45309" stroke-width="1.5" />
+                <path d="M 14 21 L 16 39 Q 32 45 48 39 L 50 21 Q 32 27 14 21 Z" fill="#60a5fa" stroke="#1e3a8a" stroke-width="1.5" />
+                <polygon points="22,25 27,39 32,26 37,39 42,25" fill="#f472b6" opacity="0.85" />
+                <path d="M 15 38 Q 32 44 49 38" fill="none" stroke="#facc15" stroke-width="3" />
+              </svg>`;
+          case 'MONKEY':
+          default:
+            return `
+              <svg viewBox="0 0 64 52" class="w-[88%] h-[88%]">
+                <circle cx="15" cy="26" r="6" fill="#92400e" />
+                <circle cx="15" cy="26" r="3.5" fill="#fdba74" />
+                <circle cx="49" cy="26" r="6" fill="#92400e" />
+                <circle cx="49" cy="26" r="3.5" fill="#fdba74" />
+                <circle cx="32" cy="26" r="15" fill="#92400e" stroke="#451a03" stroke-width="1.3" />
+                <ellipse cx="32" cy="29" rx="11" ry="9.5" fill="#fed7aa" />
+                <circle cx="27.5" cy="24" r="3" fill="#ffffff" />
+                <circle cx="28" cy="24" r="1.6" fill="#1e293b" />
+                <circle cx="36.5" cy="24" r="3" fill="#ffffff" />
+                <circle cx="36" cy="24" r="1.6" fill="#1e293b" />
+                <path d="M 27 32 Q 32 36.5 37 32" fill="none" stroke="#7c2d12" stroke-width="1.8" stroke-linecap="round" />
+                <rect x="22" y="6" width="20" height="10" rx="2" fill="#e11d48" stroke="#881337" stroke-width="1.2" />
+                <rect x="22" y="13" width="20" height="3" fill="#facc15" />
+                <ellipse cx="32" cy="16" rx="14" ry="3" fill="#be123c" stroke="#881337" stroke-width="1.2" />
+              </svg>`;
+        }
+      }
+
+      function getArchSlotCoords(angleDeg) {
+        const cx = 212;
+        const cy = 122;
+        const rxMid = 175;
+        const ryMid = 76;
+        const rad = (angleDeg * Math.PI) / 180;
+        const x = cx + rxMid * Math.cos(rad);
+        const y = cy + ryMid * Math.sin(rad);
+        const rot = angleDeg + 90;
+        return { x, y, rot };
+      }
+
+      function getSequenceValueAtCenterOffset(offsetFromCenter) {
+        const seqIdx = Math.max(
+          0,
+          Math.min(ARCH_SEQUENCE.length - 1, state.centerMultiplierIndex - offsetFromCenter)
+        );
+        return ARCH_SEQUENCE[seqIdx];
+      }
+
+      function syncCenterMultiplierNumeric() {
+        const raw = ARCH_SEQUENCE[state.centerMultiplierIndex] || '1';
+        const parsed = parseFloat(raw);
+        state.centerMultiplierValue = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+      }
+
+      function renderMultiplierArch(scrollOffsetPx = 0, flashCenter = false) {
+        const layer = document.getElementById('multiplier-segments-layer');
+        layer.innerHTML = '';
+
+        const dividerAngles = [-146, -124, -102, -78, -56, -34];
+        dividerAngles.forEach((ang) => {
+          const cx = 212;
+          const cy = 122;
+          const rad = (ang * Math.PI) / 180;
+          const x1 = cx + 152 * Math.cos(rad);
+          const y1 = cy + 60 * Math.sin(rad);
+          const x2 = cx + 198 * Math.cos(rad);
+          const y2 = cy + 92 * Math.sin(rad);
+          const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          tick.setAttribute('x1', x1.toFixed(2));
+          tick.setAttribute('y1', y1.toFixed(2));
+          tick.setAttribute('x2', x2.toFixed(2));
+          tick.setAttribute('y2', y2.toFixed(2));
+          tick.setAttribute('stroke', '#fde047');
+          tick.setAttribute('stroke-width', '1.8');
+          tick.setAttribute('stroke-opacity', '0.62');
+          layer.appendChild(tick);
+        });
+
+        const displayOffsets = [2, 1, 0, -1, -2, -3];
+        const baseAngles = [-135, -113, -90, -67, -45, -22];
+
+        displayOffsets.forEach((offset, idx) => {
+          const rawVal = getSequenceValueAtCenterOffset(offset);
+          const angleDeg = baseAngles[idx];
+          const { x, y, rot } = getArchSlotCoords(angleDeg);
+
+          const isCenter = offset === 0;
+          const labelText = isCenter ? (rawVal === '1' ? 'X1' : `X${rawVal}`) : rawVal;
+
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          if (isCenter) {
+            g.classList.add('mult-label-active');
+            if (flashCenter) g.classList.add('mult-scroll-step-flash');
+          }
+
+          const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          const shiftedX = x + scrollOffsetPx;
+          label.setAttribute('x', shiftedX.toFixed(2));
+          label.setAttribute('y', y.toFixed(2));
+          label.setAttribute('fill', isCenter ? '#fef08a' : '#ffffff');
+          label.setAttribute('font-family', 'Fredoka, Inter, sans-serif');
+          label.setAttribute('font-weight', isCenter ? '800' : '700');
+          const fontSize = isCenter
+            ? '19'
+            : labelText.length >= 4
+              ? '9.5'
+              : labelText.length === 3
+                ? '10.5'
+                : '13';
+          label.setAttribute('font-size', fontSize);
+          label.setAttribute('text-anchor', 'middle');
+          label.setAttribute('dominant-baseline', 'central');
+          label.setAttribute('stroke', 'rgba(15, 23, 42, 0.85)');
+          label.setAttribute('stroke-width', isCenter ? '3.4' : '2.4');
+          label.setAttribute('paint-order', 'stroke fill');
+          label.setAttribute('transform', `rotate(${rot.toFixed(1)} ${shiftedX.toFixed(2)} ${y.toFixed(2)})`);
+          label.textContent = labelText;
+
+          g.appendChild(label);
+          layer.appendChild(g);
+        });
+      }
+
+      function advanceMultiplierBySteps(steps = 1, onComplete = null) {
+        if (steps <= 0 || state.isScrollingMult) {
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+        state.isScrollingMult = true;
+        let stepRemaining = steps;
+        const stepDuration = state.turbo ? 210 : 380;
+        const holdInCenterMs = state.turbo ? 130 : 280;
+
+        function runSingleLeftStep() {
+          if (stepRemaining <= 0 || state.centerMultiplierIndex >= ARCH_SEQUENCE.length - 1) {
+            state.isScrollingMult = false;
+            syncCenterMultiplierNumeric();
+            renderMultiplierArch(0, true);
+            if (typeof onComplete === 'function') onComplete();
+            return;
+          }
+
+          const startTime = performance.now();
+          const travelPx = -56;
+          SoundFX.playTick(650 + (steps - stepRemaining) * 95);
+
+          function animateFrame(now) {
+            const elapsed = now - startTime;
+            const t = Math.min(1, elapsed / stepDuration);
+            const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+            renderMultiplierArch(travelPx * eased, false);
+
+            if (t < 1) {
+              requestAnimationFrame(animateFrame);
+            } else {
+              state.centerMultiplierIndex += 1;
+              syncCenterMultiplierNumeric();
+              stepRemaining -= 1;
+              renderMultiplierArch(0, true);
+
+              if (stepRemaining > 0) {
+                setTimeout(runSingleLeftStep, holdInCenterMs);
+              } else {
+                setTimeout(() => {
+                  state.isScrollingMult = false;
+                  if (typeof onComplete === 'function') onComplete();
+                }, Math.min(180, holdInCenterMs));
+              }
+            }
+          }
+          requestAnimationFrame(animateFrame);
+        }
+        runSingleLeftStep();
+      }
+
+      function setTargetMultiplierAnimated(targetValue, onComplete = null) {
+        const targetStr = String(targetValue);
+        const targetIdx = ARCH_SEQUENCE.indexOf(targetStr);
+        if (targetIdx === -1) {
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+        if (targetIdx < state.centerMultiplierIndex) {
+          resetMultiplierToOneRightScroll(onComplete);
+          return;
+        }
+        const neededSteps = targetIdx - state.centerMultiplierIndex;
+        advanceMultiplierBySteps(neededSteps, onComplete);
+      }
+
+      function resetMultiplierToOneRightScroll(onComplete = null) {
+        if (state.isScrollingMult) {
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+        if (state.centerMultiplierIndex === CENTER_SEQ_INDEX) {
+          syncCenterMultiplierNumeric();
+          renderMultiplierArch(0, true);
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+
+        state.isScrollingMult = true;
+        const stepDuration = state.turbo ? 170 : 300;
+        const stepGap = state.turbo ? 65 : 120;
+
+        function stepRightOnce() {
+          if (state.centerMultiplierIndex <= CENTER_SEQ_INDEX) {
+            state.centerMultiplierIndex = CENTER_SEQ_INDEX;
+            syncCenterMultiplierNumeric();
+            renderMultiplierArch(0, true);
+            SoundFX.playTick(540);
+            state.isScrollingMult = false;
+            if (typeof onComplete === 'function') onComplete();
+            return;
+          }
+
+          const startTime = performance.now();
+          const travelPx = 56;
+          SoundFX.playTick(460);
+
+          function animateRightFrame(now) {
+            const elapsed = now - startTime;
+            const t = Math.min(1, elapsed / stepDuration);
+            const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+            renderMultiplierArch(travelPx * eased, false);
+
+            if (t < 1) {
+              requestAnimationFrame(animateRightFrame);
+            } else {
+              state.centerMultiplierIndex -= 1;
+              syncCenterMultiplierNumeric();
+              renderMultiplierArch(0, state.centerMultiplierIndex === CENTER_SEQ_INDEX);
+              setTimeout(stepRightOnce, stepGap);
+            }
+          }
+          requestAnimationFrame(animateRightFrame);
+        }
+
+        stepRightOnce();
+      }
+
+      function randomSymbol(colIdx) {
+        const colSignature = ['K', 'A', 'MARACAS', 'HAT', 'DRUM', 'MONKEY'][colIdx];
+        if (Math.random() < 0.34) return colSignature;
+        return SYMBOL_IDS[Math.floor(Math.random() * SYMBOL_IDS.length)];
+      }
+
+      function initInitialGrid() {
+        state.grid = [
+          ['K', 'K', 'MONKEY'],
+          ['A', 'HAT', 'MONKEY', 'DRUM'],
+          ['MARACAS', 'A', 'MARACAS', 'A', 'MARACAS'],
+          ['HAT', 'MARACAS', 'HAT', 'HAT', 'HAT'],
+          ['DRUM', 'DRUM', 'DRUM', 'K'],
+          ['MONKEY', 'A', 'DRUM']
+        ];
+      }
+
+      function buildMatrixDOM() {
+        const matrixEl = document.getElementById('slot-matrix');
+        matrixEl.innerHTML = '';
+
+        COLUMN_ROW_COUNTS.forEach((rowCount, colIdx) => {
+          const colEl = document.createElement('div');
+          colEl.className = 'reel-col';
+          colEl.dataset.col = String(colIdx);
+          colEl.dataset.rows = String(rowCount);
+          colEl.id = `reel-col-${colIdx}`;
+
+          for (let rowIdx = 0; rowIdx < rowCount; rowIdx++) {
+            const cellEl = document.createElement('div');
+            cellEl.className = 'symbol-cell';
+            cellEl.dataset.col = String(colIdx);
+            cellEl.dataset.row = String(rowIdx);
+            cellEl.id = `cell-${colIdx}-${rowIdx}`;
+            cellEl.innerHTML = createSymbolSVG(state.grid[colIdx][rowIdx]);
+            colEl.appendChild(cellEl);
+          }
+          matrixEl.appendChild(colEl);
+        });
+      }
+
+      function setCellSymbol(colIdx, rowIdx, symbolId, animateLand = false) {
+        state.grid[colIdx][rowIdx] = symbolId;
+        const cellEl = document.getElementById(`cell-${colIdx}-${rowIdx}`);
+        if (!cellEl) return;
+        cellEl.innerHTML = createSymbolSVG(symbolId);
+        cellEl.classList.remove('symbol-win', 'symbol-land');
+        if (animateLand) {
+          void cellEl.offsetWidth;
+          cellEl.classList.add('symbol-land');
+        }
+      }
+
+      function clearWinHighlights() {
+        document.querySelectorAll('.symbol-cell.symbol-win').forEach((el) => {
+          el.classList.remove('symbol-win');
+        });
+      }
+
+      function getCurrentBet() {
+        return BET_OPTIONS[state.betIndex] || 3;
+      }
+
+      function renderBetSelectorPopup() {
+        const gridEl = document.getElementById('bet-options-grid');
+        if (!gridEl) return;
+        const currentBet = getCurrentBet();
+        gridEl.innerHTML = BET_OPTIONS.map((amt, idx) => {
+          const activeClass = amt === currentBet ? 'selected-bet' : '';
+          return `<button type="button" data-bet-idx="${idx}" class="bet-chip-btn ${activeClass}">${amt}</button>`;
+        }).join('');
+
+        gridEl.querySelectorAll('.bet-chip-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (state.isSpinning) return;
+            const idx = parseInt(btn.dataset.betIdx, 10);
+            if (!Number.isNaN(idx) && BET_OPTIONS[idx] !== undefined) {
+              state.betIndex = idx;
+              const chosenBet = getCurrentBet();
+              SoundFX.playTick(620);
+              updateHUD();
+              document.getElementById('bet-selector-popup').classList.add('hidden');
+              saveUserActivityDocument('selected_bet', { selectedBet: chosenBet });
+              syncUserToFirebase({
+                lastAction: 'clicked_bet_option',
+                lastClickedBet: chosenBet
+              });
+            }
+          });
+        });
+      }
+
+      function updateHUD() {
+        const bet = getCurrentBet();
+        document.getElementById('bet-label').textContent = `Bet ${bet}`;
+        document.getElementById('balance-amount').textContent = state.balance.toFixed(2);
+        document.getElementById('win-amount').textContent = state.winAmount.toFixed(2);
+
+        const autoBtn = document.getElementById('auto-btn');
+        const autoBadge = document.getElementById('auto-count-badge');
+        if (state.autoSpinsRemaining > 0) {
+          autoBtn.classList.add('active-mode');
+          autoBadge.textContent = String(state.autoSpinsRemaining);
+          autoBadge.classList.remove('hidden');
+        } else {
+          autoBtn.classList.remove('active-mode');
+          autoBadge.classList.add('hidden');
+        }
+
+        const turboBtn = document.getElementById('turbo-btn');
+        const turboFill = document.getElementById('turbo-pill-fill');
+        if (state.turbo) {
+          turboBtn.classList.add('active-mode');
+          turboFill.style.width = '100%';
+        } else {
+          turboBtn.classList.remove('active-mode');
+          turboFill.style.width = '0%';
+        }
+
+        const ringSvg = document.getElementById('spin-ring-svg');
+        if (state.isSpinning) ringSvg.classList.add('fast-spin');
+        else ringSvg.classList.remove('fast-spin');
+      }
+
+      function evaluateBaseWins() {
+        const winningCoords = new Set();
+        let basePayout = 0;
+
+        SYMBOL_IDS.forEach((sym) => {
+          const matchedPerCol = [];
+          for (let c = 0; c < COLUMN_ROW_COUNTS.length; c++) {
+            const matchesInThisCol = [];
+            for (let r = 0; r < COLUMN_ROW_COUNTS[c]; r++) {
+              if (state.grid[c][r] === sym) matchesInThisCol.push(`${c}-${r}`);
+            }
+            if (matchesInThisCol.length > 0) matchedPerCol.push(matchesInThisCol);
+            else break;
+          }
+
+          if (matchedPerCol.length >= 3) {
+            const wayCount = matchedPerCol.reduce((acc, arr) => acc * arr.length, 1);
+            const cardVal = parseFloat(state.cardValues[sym]);
+            const validCardVal = Number.isFinite(cardVal) && cardVal >= 0 ? cardVal : 0;
+            const lineWin = Number((validCardVal * wayCount).toFixed(2));
+            if (lineWin > 0) {
+              basePayout += lineWin;
+              matchedPerCol.forEach((coordArr) => coordArr.forEach((coord) => winningCoords.add(coord)));
+            }
+          }
+        });
+
+        winningCoords.forEach((coord) => {
+          const cellEl = document.getElementById(`cell-${coord}`);
+          if (cellEl) cellEl.classList.add('symbol-win');
+        });
+
+        return Number(basePayout.toFixed(2));
+      }
+
+      function animateWinCounter(targetAmount) {
+        const winEl = document.getElementById('win-amount');
+        if (targetAmount <= 0) {
+          state.winAmount = 0;
+          winEl.textContent = '0.00';
+          return;
+        }
+        const duration = state.turbo ? 300 : 650;
+        const startTime = performance.now();
+
+        function step(now) {
+          const progress = Math.min(1, (now - startTime) / duration);
+          const currentVal = targetAmount * (1 - Math.pow(1 - progress, 3));
+          winEl.textContent = currentVal.toFixed(2);
+          if (progress < 1) requestAnimationFrame(step);
+          else {
+            state.winAmount = targetAmount;
+            winEl.textContent = targetAmount.toFixed(2);
+          }
+        }
+        requestAnimationFrame(step);
+      }
+
+      async function spinReels(forcedWin = false) {
+        if (state.isSpinning) return;
+        document.getElementById('bet-selector-popup').classList.add('hidden');
+
+        const bet = getCurrentBet();
+        if (state.balance < bet) {
+          openModal('Balance Low', `
+            <p class="text-slate-200">আপনার ব্যালেন্স বাজির (${bet}) চেয়ে কম।</p>
+            <div class="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-300 font-bold text-center">
+              Current Balance: ${state.balance.toFixed(2)}
+            </div>
+          `);
+          updateHUD();
+          return;
+        }
+
+        state.isSpinning = true;
+        clearWinHighlights();
+        const afterBetBalance = Number((state.balance - bet).toFixed(2));
+        syncMainAccountBalanceToFirebase(afterBetBalance, -bet);
+        state.winAmount = 0;
+        updateHUD();
+
+        const spinBtn = document.getElementById('spin-btn');
+        spinBtn.disabled = true;
+
+        // প্রতিটি বাজিতে ১ সেকেন্ডের মধ্যে নির্দিষ্ট ইউজারের প্রোফাইল ও সেটিং চেক করবে
+        const freshConfigPromise = fetchFreshUserAndConfigWithinOneSecond(bet);
+
+        const multCycleInterval = setInterval(() => {
+          SoundFX.playTick(state.turbo ? 740 : 560);
+        }, state.turbo ? 75 : 130);
+
+        const intervals = [];
+        COLUMN_ROW_COUNTS.forEach((rowCount, colIdx) => {
+          const colEl = document.getElementById(`reel-col-${colIdx}`);
+          colEl.classList.add('reel-spinning');
+          const iv = setInterval(() => {
+            for (let r = 0; r < rowCount; r++) {
+              setCellSymbol(colIdx, r, randomSymbol(colIdx), false);
+            }
+          }, state.turbo ? 55 : 85);
+          intervals.push(iv);
+        });
+
+        const baseStopDelay = state.turbo ? 170 : 420;
+        const staggerDelay = state.turbo ? 70 : 155;
+
+        COLUMN_ROW_COUNTS.forEach((rowCount, colIdx) => {
+          const stopAt = baseStopDelay + colIdx * staggerDelay;
+          setTimeout(() => {
+            clearInterval(intervals[colIdx]);
+            const colEl = document.getElementById(`reel-col-${colIdx}`);
+            colEl.classList.remove('reel-spinning');
+
+            if (colIdx === COLUMN_ROW_COUNTS.length - 1) {
+              clearInterval(multCycleInterval);
+
+              freshConfigPromise.then((rule) => {
+                const effectiveWin = forcedWin ? true : rule.shouldWinThisSpin;
+                const targetGrid = buildOutcomeGrid(effectiveWin, rule.matchTypes);
+
+                for (let c = 0; c < COLUMN_ROW_COUNTS.length; c++) {
+                  for (let r = 0; r < COLUMN_ROW_COUNTS[c]; r++) {
+                    setCellSymbol(c, r, targetGrid[c][r], true);
+                  }
+                }
+                SoundFX.playStop(colIdx);
+
+                state.centerMultiplierIndex = CENTER_SEQ_INDEX;
+                syncCenterMultiplierNumeric();
+                renderMultiplierArch(0, false);
+
+                const basePayout = evaluateBaseWins();
+                const targetMult = basePayout > 0 ? rule.multStr : null;
+
+                const finishSpinUI = (finalPay, appliedMult) => {
+                  if (finalPay > 0) {
+                    const afterWinBalance = Number((state.balance + finalPay).toFixed(2));
+                    syncMainAccountBalanceToFirebase(afterWinBalance, finalPay);
+                    animateWinCounter(finalPay);
+                    SoundFX.playWin(finalPay >= bet * 2);
+                    setTimeout(() => {
+                      resetMultiplierToOneRightScroll();
+                    }, state.turbo ? 320 : 680);
+                  } else {
+                    animateWinCounter(0);
+                    if (state.centerMultiplierIndex !== CENTER_SEQ_INDEX) {
+                      resetMultiplierToOneRightScroll();
+                    } else {
+                      renderMultiplierArch(0, false);
+                    }
+                  }
+
+                  recordSpinLogToFirebase(bet, finalPay, appliedMult, rule.matchTypes);
+
+                  state.isSpinning = false;
+                  spinBtn.disabled = false;
+                  updateHUD();
+
+                  if (state.autoSpinsRemaining > 0) {
+                    state.autoSpinsRemaining -= 1;
+                    updateHUD();
+                    if (state.autoSpinsRemaining > 0) {
+                      autoTimerId = setTimeout(() => spinReels(false), state.turbo ? 420 : 1150);
+                    }
+                  }
+                };
+
+                if (targetMult) {
+                  setTargetMultiplierAnimated(targetMult, () => {
+                    const multNum = parseFloat(targetMult) || 1;
+                    const boostedPayout = Number((basePayout * multNum).toFixed(2));
+                    finishSpinUI(boostedPayout, targetMult);
+                  });
+                } else {
+                  finishSpinUI(0, '1');
+                }
+              });
+            } else {
+              for (let r = 0; r < rowCount; r++) {
+                setCellSymbol(colIdx, r, randomSymbol(colIdx), true);
+              }
+              SoundFX.playStop(colIdx);
+            }
+          }, stopAt);
+        });
+      }
+
+      function openModal(title, htmlContent) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').innerHTML = htmlContent;
+        document.getElementById('modal-overlay').classList.remove('hidden');
+      }
+
+      function closeModal() {
+        document.getElementById('modal-overlay').classList.add('hidden');
+      }
+
+      function showPaytableModal() {
+        const rows = SYMBOL_IDS.map((id) => {
+          const val = Number(state.cardValues[id] || 0).toFixed(2);
+          return `
+            <div class="flex items-center justify-between p-2 rounded-xl bg-slate-800/80 border border-slate-700/70">
+              <div class="flex items-center gap-2.5">
+                <div class="w-11 h-9 rounded-lg bg-slate-900 flex items-center justify-center">${createSymbolSVG(id)}</div>
+                <div>
+                  <div class="font-bold text-amber-200 text-xs">${SYMBOL_LABELS[id]} (${id})</div>
+                  <div class="text-[11px] text-slate-400">3+ consecutive columns</div>
+                </div>
+              </div>
+              <span class="font-display font-bold text-sm text-emerald-300">৳ ${val}</span>
+            </div>`;
+        }).join('');
+
+        openModal('Paytable & Multiplier Arch', `
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Match symbols across adjacent columns from the left. Winning spins scroll your profile's configured multiplier into the center golden bracket and reset right to X1 on win!
+          </p>
+          <div class="space-y-2">${rows}</div>
+        `);
+      }
+
+      async function renderLiveUsersAndLogsInAdmin() {
+        const container = document.getElementById('admin-live-stats');
+        const userRulesContainer = document.getElementById('admin-per-user-rules');
+        if (!container) return;
+
+        if (!db) {
+          container.innerHTML = `<div class="text-xs text-amber-300">Firebase সংযুক্ত নয়।</div>`;
+          return;
+        }
+
+        container.innerHTML = `<div class="text-xs text-sky-300">Firebase থেকে লাইভ ইউজার ও বাজির লগ লোড হচ্ছে...</div>`;
+
+        try {
+          const [usersSnap, logsSnap] = await Promise.all([
+            db.collection('slot_users').orderBy('updatedAt', 'desc').limit(25).get(),
+            db.collection('slot_spin_logs').orderBy('createdAt', 'desc').limit(25).get()
+          ]);
+
+          const users = [];
+          usersSnap.forEach((d) => users.push(d.data()));
+
+          const logs = [];
+          logsSnap.forEach((d) => logs.push(d.data()));
+
+          const totalPlayersCount = users.length;
+          const totalBetSum = logs.reduce((s, x) => s + (Number(x.betAmount) || 0), 0);
+          const totalWinSum = logs.reduce((s, x) => s + (Number(x.winAmount) || 0), 0);
+
+          const multOptions = ['1', '2', '4', '8', '2000', '5000'];
+          const winCountOptions = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+          const matchTypeOptions = [1, 2, 3, 4, 5, 6];
+
+          if (userRulesContainer) {
+            userRulesContainer.innerHTML = users.length
+              ? users.map((u) => {
+                  const uid = u.userId;
+                  const uWins10 = Number(u.userWinsPer10 ?? 3);
+                  const uMatchTypes = Number(u.userMatchTypes ?? 1);
+                  const uMult = String(u.userMultiplier || '2');
+                  const uBal = Number(u.balance ?? u.userBalance ?? 0).toFixed(2);
+
+                  const wOpts = winCountOptions.map((w) =>
+                    `<option value="${w}" ${w === uWins10 ? 'selected' : ''}>${w} বার</option>`
+                  ).join('');
+                  const tOpts = matchTypeOptions.map((t) =>
+                    `<option value="${t}" ${t === uMatchTypes ? 'selected' : ''}>${t} জাত</option>`
+                  ).join('');
+                  const mOpts = multOptions.map((m) =>
+                    `<option value="${m}" ${m === uMult ? 'selected' : ''}>X${m}</option>`
+                  ).join('');
+
+                  return `
+                    <div class="p-2.5 rounded-xl bg-slate-900/95 border border-amber-400/40 space-y-2" data-admin-uid="${uid}">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-extrabold text-amber-300">${u.userName || uid}</span>
+                        <span class="text-slate-300">ব্যালেন্স: <b class="text-white">${uBal}</b></span>
+                      </div>
+                      <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+                        <div>
+                          <div class="text-slate-300 mb-0.5">১০ বাজিতে উইন</div>
+                          <select class="admin-u-wins10 w-full px-1.5 py-1 rounded bg-slate-950 border border-amber-400/50 text-yellow-300 font-bold">
+                            ${wOpts}
+                          </select>
+                        </div>
+                        <div>
+                          <div class="text-slate-300 mb-0.5">কয় জাত মিলবে</div>
+                          <select class="admin-u-types w-full px-1.5 py-1 rounded bg-slate-950 border border-emerald-400/50 text-emerald-300 font-bold">
+                            ${tOpts}
+                          </select>
+                        </div>
+                        <div>
+                          <div class="text-slate-300 mb-0.5">কত গুণ</div>
+                          <select class="admin-u-mult w-full px-1.5 py-1 rounded bg-slate-950 border border-sky-400/50 text-sky-300 font-bold">
+                            ${mOpts}
+                          </select>
+                        </div>
+                      </div>
+                      <button type="button" class="admin-save-single-user-btn w-full py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
+                        এই ইউজারের নিয়ম সেভ করুন
+                      </button>
+                    </div>
+                  `;
+                }).join('')
+              : `<div class="text-xs text-slate-400">এখনো কোনো ইউজার নেই।</div>`;
+
+            userRulesContainer.querySelectorAll('.admin-save-single-user-btn').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const card = btn.closest('[data-admin-uid]');
+                if (!card) return;
+                const uid = card.dataset.adminUid;
+                const winsVal = parseInt(card.querySelector('.admin-u-wins10').value, 10);
+                const typesVal = parseInt(card.querySelector('.admin-u-types').value, 10);
+                const multVal = card.querySelector('.admin-u-mult').value;
+
+                const updateObj = {
+                  userWinsPer10: Number.isFinite(winsVal) ? winsVal : 3,
+                  userMatchTypes: Number.isFinite(typesVal) ? typesVal : 1,
+                  userMultiplier: String(multVal || '2'),
+                  updatedAt: Date.now()
+                };
+
+                if (state.userProfile && state.userProfile.userId === uid) {
+                  Object.assign(state.userProfile, updateObj);
+                  try {
+                    localStorage.setItem('jili_slot_user_profile_v1', JSON.stringify(state.userProfile));
+                  } catch (_) {}
+                }
+
+                db.collection('slot_users').doc(uid).set(updateObj, { merge: true }).then(() => {
+                  btn.textContent = 'সেভ হয়েছে!';
+                  SoundFX.playTick(720);
+                  setTimeout(() => { btn.textContent = 'এই ইউজারের নিয়ম সেভ করুন'; }, 1200);
+                });
+              });
+            });
+          }
+
+          const usersHtml = users.length
+            ? users.map((u) => `
+                <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-700/80 text-xs flex flex-col gap-0.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-amber-300">${u.userName || u.userId}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                      ${u.userWinsPer10 ?? 3}/10 উইন • ${u.userMatchTypes ?? 1} জাত • X${u.userMultiplier || '2'}
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-slate-300">
+                    ব্যালেন্স: <b class="text-white">${Number(u.balance ?? u.userBalance ?? 0).toFixed(2)}</b> |
+                    শেষ বাজি (Bet): <b class="text-yellow-300">${Number(u.lastSpinBet || u.lastClickedBet || 0)}</b> |
+                    শেষ উইন: <b class="text-emerald-300">${Number(u.lastWinAmount || 0).toFixed(2)}</b>
+                  </div>
+                </div>
+              `).join('')
+            : `<div class="text-xs text-slate-400">এখনো কোনো ইউজার নেই।</div>`;
+
+          const logsHtml = logs.length
+            ? logs.map((l) => `
+                <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-700/80 text-[11px] flex items-center justify-between">
+                  <div>
+                    <span class="font-bold text-white">${l.userName || l.userId}</span>
+                    <span class="text-slate-400"> • বাজি (Bet): <b class="text-amber-300">${Number(l.betAmount)}</b></span>
+                  </div>
+                  <div class="font-bold text-emerald-300">উইন: ${Number(l.winAmount || 0).toFixed(2)} (${l.matchTypes || 1} জাত, x${l.multiplier || 1})</div>
+                </div>
+              `).join('')
+            : `<div class="text-xs text-slate-400">এখনো কোনো স্পিন লগ নেই।</div>`;
+
+          container.innerHTML = `
+            <div class="grid grid-cols-3 gap-1.5 text-center">
+              <div class="p-2 rounded-lg bg-indigo-950/80 border border-indigo-400/40">
+                <div class="text-[10px] text-slate-300">মোট ইউজার</div>
+                <div class="text-sm font-extrabold text-amber-300">${totalPlayersCount}</div>
+              </div>
+              <div class="p-2 rounded-lg bg-amber-950/70 border border-amber-400/40">
+                <div class="text-[10px] text-slate-300">মোট বাজি</div>
+                <div class="text-sm font-extrabold text-yellow-300">${totalBetSum.toFixed(0)}</div>
+              </div>
+              <div class="p-2 rounded-lg bg-emerald-950/70 border border-emerald-400/40">
+                <div class="text-[10px] text-slate-300">মোট উইন</div>
+                <div class="text-sm font-extrabold text-emerald-300">${totalWinSum.toFixed(2)}</div>
+              </div>
+            </div>
+
+            <div class="text-xs font-bold text-amber-300 pt-1">ইউজারের তালিকা ও বাজি</div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">${usersHtml}</div>
+
+            <div class="text-xs font-bold text-emerald-300 pt-1">প্রতিটি স্পিনের বাজি (Bet) ও উইন লগ</div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">${logsHtml}</div>
+          `;
+        } catch (err) {
+          container.innerHTML = `<div class="text-xs text-rose-300">ডেটা পড়তে সমস্যা হয়েছে: ${err.message || err}</div>`;
+        }
+      }
+
+      function showAdminPanelModal() {
+        const cardInputsHtml = SYMBOL_IDS.map((id) => {
+          const val = Number(state.cardValues[id] || 0).toFixed(2);
+          return `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-800/90 border border-slate-700">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-8 h-7 rounded bg-slate-900 flex items-center justify-center shrink-0">${createSymbolSVG(id)}</div>
+                <span class="text-xs font-bold text-amber-200 truncate">${id}</span>
+              </div>
+              <input
+                id="admin-card-${id}"
+                type="number"
+                step="0.01"
+                min="0"
+                value="${val}"
+                class="w-24 px-2 py-1 rounded-lg bg-slate-950 border border-amber-400/50 text-white text-xs font-bold text-right focus:outline-none focus:border-amber-300"
+              />
+            </div>`;
+        }).join('');
+
+        const multOptions = ['1', '2', '4', '8', '2000', '5000'];
+        const betMultHtml = BET_OPTIONS.map((betAmt) => {
+          const currentMult = String(state.betMultipliers[String(betAmt)] || state.betMultipliers[betAmt] || '2');
+          const opts = multOptions.map((m) =>
+            `<option value="${m}" ${m === currentMult ? 'selected' : ''}>X${m}</option>`
+          ).join('');
+          return `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-800/90 border border-slate-700">
+              <span class="text-xs font-bold text-emerald-300">Bet ${betAmt}</span>
+              <select
+                id="admin-bet-mult-${betAmt}"
+                class="px-2.5 py-1 rounded-lg bg-slate-950 border border-sky-400/60 text-amber-200 text-xs font-bold focus:outline-none"
+              >
+                ${opts}
+              </select>
+            </div>`;
+        }).join('');
+
+        openModal('Admin Panel (ইউজার-ভিত্তিক উইন, জাত ও গুণ)', `
+          <div class="space-y-3">
+            <div class="text-xs font-bold text-yellow-300">০. প্রতিটি আলাদা ইউজারের ১০ বাজিতে উইন, জাত ও গুণ</div>
+            <div id="admin-per-user-rules" class="space-y-2 max-h-56 overflow-y-auto p-2 rounded-xl bg-slate-950/80 border border-yellow-400/30">
+              <div class="text-xs text-sky-300">ইউজার প্রোফাইল লোড হচ্ছে...</div>
+            </div>
+
+            <div id="admin-live-stats" class="space-y-2 p-2.5 rounded-xl bg-slate-950/80 border border-amber-400/30"></div>
+
+            <div class="text-xs font-bold text-amber-300">১. প্রতিটি কার্ডের মান (৳ টাকায়)</div>
+            <div class="grid grid-cols-1 gap-1.5">${cardInputsHtml}</div>
+
+            <div class="text-xs font-bold text-emerald-300 pt-1">২. ডিফল্ট বাজি গুণ মাল্টিপ্লায়ার</div>
+            <div class="grid grid-cols-2 gap-1.5">${betMultHtml}</div>
+
+            <button
+              id="save-admin-config-btn"
+              type="button"
+              class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 font-display font-bold text-white tracking-wide shadow-lg cursor-pointer active:scale-95 transition-transform"
+            >
+              SAVE TO FIREBASE & GAME
+            </button>
+            <div id="admin-save-status" class="text-center text-xs text-amber-200 min-h-[16px]"></div>
+          </div>
+        `);
+
+        renderLiveUsersAndLogsInAdmin();
+
+        document.getElementById('save-admin-config-btn').addEventListener('click', () => {
+          SYMBOL_IDS.forEach((id) => {
+            const inp = document.getElementById(`admin-card-${id}`);
+            const num = parseFloat(inp ? inp.value : state.cardValues[id]);
+            if (Number.isFinite(num) && num >= 0) {
+              state.cardValues[id] = Number(num.toFixed(2));
+            }
+          });
+
+          BET_OPTIONS.forEach((betAmt) => {
+            const sel = document.getElementById(`admin-bet-mult-${betAmt}`);
+            if (sel && ARCH_SEQUENCE.includes(sel.value)) {
+              state.betMultipliers[String(betAmt)] = sel.value;
+            }
+          });
+
+          const statusEl = document.getElementById('admin-save-status');
+          statusEl.textContent = 'সেভ হচ্ছে...';
+          saveAdminConfig().then(() => {
+            statusEl.textContent = 'সফলভাবে সেভ হয়েছে!';
+            SoundFX.playTick(720);
+          }).catch(() => {
+            statusEl.textContent = 'লোকালি সেভ হয়েছে (Firebase চেক করুন)।';
+          });
+        });
+      }
+
+      function showSettingsModal() {
+        openModal('Settings', `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+              <div>
+                <div class="font-bold text-sm text-white">Sound Effects</div>
+                <div class="text-xs text-slate-400">Reel ticks, stops & win fanfare</div>
+              </div>
+              <button id="toggle-sound-btn" type="button" class="px-3.5 py-1.5 rounded-lg font-bold text-xs cursor-pointer ${state.soundEnabled ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-slate-300'}">
+                ${state.soundEnabled ? 'ON' : 'OFF'}
+              </button>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+              <div>
+                <div class="font-bold text-sm text-white">Turbo Spin</div>
+                <div class="text-xs text-slate-400">Faster reel cascade speed</div>
+              </div>
+              <button id="toggle-turbo-modal-btn" type="button" class="px-3.5 py-1.5 rounded-lg font-bold text-xs cursor-pointer ${state.turbo ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-300'}">
+                ${state.turbo ? 'ON' : 'OFF'}
+              </button>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+              <div>
+                <div class="font-bold text-sm text-white">Balance Preset</div>
+                <div class="text-xs text-slate-400">Cycle 22.00 / 1000.00 / 0.18</div>
+              </div>
+              <button id="toggle-preset-modal-btn" type="button" class="px-3.5 py-1.5 rounded-lg font-bold text-xs bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer">
+                ${state.balance.toFixed(2)}
+              </button>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-950/50 border border-amber-400/50 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-sm text-amber-300">Admin Panel</div>
+                <div class="text-xs text-slate-300">ইউজার-ভিত্তিক উইন, জাত, গুণ ও লগ দেখুন</div>
+              </div>
+              <button id="open-admin-panel-btn" type="button" class="px-3.5 py-1.5 rounded-lg font-bold text-xs bg-amber-400 text-slate-950 cursor-pointer">
+                OPEN
+              </button>
+            </div>
+          </div>
+        `);
+
+        document.getElementById('toggle-sound-btn').addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          if (state.soundEnabled) SoundFX.playTick(660);
+          showSettingsModal();
+        });
+        document.getElementById('toggle-turbo-modal-btn').addEventListener('click', () => {
+          state.turbo = !state.turbo;
+          updateHUD();
+          showSettingsModal();
+        });
+        document.getElementById('toggle-preset-modal-btn').addEventListener('click', () => {
+          cycleBalancePreset();
+          showSettingsModal();
+        });
+        document.getElementById('open-admin-panel-btn').addEventListener('click', () => {
+          const pin = prompt("অ্যাডমিন পিন দিন (ডিফল্ট: 1234):");
+          if (pin === ADMIN_PIN) {
+            showAdminPanelModal();
+          } else if (pin !== null) {
+            alert("পিন ভুল হয়েছে!");
+          }
+        });
+      }
+
+      function showBuyBonusModal() {
+        const bonusCost = Number((getCurrentBet() * 10).toFixed(2));
+        openModal('Buy Bonus Feature', `
+          <div class="text-center space-y-3">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-500 text-white font-display font-bold text-lg shadow-lg">X5000</div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Trigger an instant Carnival Bonus Spin with boosted clusters and sequential multiplier left-scrolling!
+            </p>
+            <div class="p-2.5 rounded-xl bg-slate-800/90 border border-amber-400/40 text-amber-200 font-bold text-sm">
+              Bonus Spin Cost: ${bonusCost.toFixed(2)}
+            </div>
+            <button id="confirm-buy-bonus-btn" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 font-display font-bold text-white tracking-wide shadow-lg cursor-pointer active:scale-95 transition-transform">
+              ACTIVATE BONUS SPIN
+            </button>
+          </div>
+        `);
+
+        document.getElementById('confirm-buy-bonus-btn').addEventListener('click', () => {
+          closeModal();
+          if (state.balance < bonusCost) {
+            alert("বোনাস স্পিন কেনার মতো ব্যালেন্স নেই।");
+            return;
+          }
+          syncMainAccountBalanceToFirebase(Number((state.balance - bonusCost).toFixed(2)), -bonusCost);
+          updateHUD();
+          spinReels(true);
+        });
+      }
+
+      function cycleBalancePreset() {
+        state.balancePresetIndex = (state.balancePresetIndex + 1) % BALANCE_PRESETS.length;
+        const nextBal = BALANCE_PRESETS[state.balancePresetIndex];
+        syncMainAccountBalanceToFirebase(nextBal, 0);
+        SoundFX.playTick(620);
+        updateHUD();
+      }
+
+      window.addEventListener('message', (event) => {
+        const d = event && event.data;
+        if (!d || typeof d !== 'object') return;
+        if (d.userName || d.username || d.name) {
+          state.externalUserData.userName = String(d.userName || d.username || d.name);
+        }
+        if (d.userPassword || d.password) {
+          state.externalUserData.userPassword = String(d.userPassword || d.password);
+        }
+        if (d.userPhone || d.phone) {
+          state.externalUserData.userPhone = String(d.userPhone || d.phone);
+        }
+        if (d.userNumber || d.number) {
+          state.externalUserData.userNumber = String(d.userNumber || d.number);
+        }
+        const incomingBal = d.userBalance ?? d.balance;
+        if (incomingBal !== undefined && incomingBal !== null && !Number.isNaN(parseFloat(incomingBal))) {
+          state.balance = Number(parseFloat(incomingBal).toFixed(2));
+          state.externalUserData.userBalance = state.balance;
+          updateHUD();
+        }
+      });
+
+      function bindEvents() {
+        document.getElementById('top-back-btn').addEventListener('click', handleTopBackButton);
+        document.getElementById('play-btn').addEventListener('click', startPlayWithBlackSplash);
+        document.getElementById('free-dial-btn').addEventListener('click', startFreeDialGame);
+
+        const gifEl = document.getElementById('jester-gif');
+        if (gifEl) {
+          gifEl.addEventListener('error', () => {
+            gifEl.style.display = 'none';
+          });
+          gifEl.src = encodeURI(JESTER_GIF_URL);
+        }
+
+        document.getElementById('spin-btn').addEventListener('click', () => spinReels(false));
+
+        const betPopup = document.getElementById('bet-selector-popup');
+        document.getElementById('bet-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (state.isSpinning) return;
+          renderBetSelectorPopup();
+          betPopup.classList.toggle('hidden');
+        });
+
+        document.getElementById('close-bet-popup-btn').addEventListener('click', () => {
+          betPopup.classList.add('hidden');
+        });
+
+        const autoBtn = document.getElementById('auto-btn');
+        autoBtn.addEventListener('click', () => {
+          if (state.autoSpinsRemaining > 0) {
+            state.autoSpinsRemaining = 0;
+            if (autoTimerId) clearTimeout(autoTimerId);
+            updateHUD();
+          } else {
+            state.autoSpinsRemaining = 10;
+            updateHUD();
+            if (!state.isSpinning) spinReels(false);
+          }
+        });
+
+        autoBtn.addEventListener('pointerdown', () => {
+          holdAutoTimerId = setTimeout(() => {
+            state.autoSpinsRemaining = 25;
+            updateHUD();
+            if (!state.isSpinning) spinReels(false);
+          }, 550);
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach((evt) => {
+          autoBtn.addEventListener(evt, () => {
+            if (holdAutoTimerId) clearTimeout(holdAutoTimerId);
+          });
+        });
+
+        document.getElementById('turbo-btn').addEventListener('click', () => {
+          state.turbo = !state.turbo;
+          SoundFX.playTick(state.turbo ? 780 : 480);
+          updateHUD();
+        });
+
+        document.getElementById('info-btn').addEventListener('click', showPaytableModal);
+        document.getElementById('jili-info-tab').addEventListener('click', () => {
+          openModal('Carnival Jester', `
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Tap <span class="text-rose-400 font-bold">JILI</span> to spin the 6-column [3, 4, 5, 5, 4, 3] cabinet, adjust bets on the left, toggle <span class="text-amber-300 font-bold">Turbo</span> on the right, or tap <span class="text-sky-300 font-bold">LVO</span> to cycle balance presets (22.00 / 1000.00 / 0.18).
+            </p>
+          `);
+        });
+
+        document.getElementById('settings-btn').addEventListener('click', showSettingsModal);
+        document.getElementById('buy-bonus-btn').addEventListener('click', showBuyBonusModal);
+        document.getElementById('balance-mode-btn').addEventListener('click', cycleBalancePreset);
+        document.getElementById('modal-close-btn').addEventListener('click', closeModal);
+        document.getElementById('modal-overlay').addEventListener('click', (e) => {
+          if (e.target.id === 'modal-overlay') closeModal();
+        });
+      }
+
+      function initGame() {
+        try {
+          initInitialGrid();
+          extractIncomingUserData();
+          initUserIdentity();
+          syncCenterMultiplierNumeric();
+          renderMultiplierArch();
+          buildMatrixDOM();
+          bindEvents();
+          updateHUD();
+
+          window.MultiplierArchControls = {
+            advanceMultiplierBySteps,
+            setTargetMultiplierAnimated,
+            resetMultiplierToOneRightScroll
+          };
+        } catch (err) {
+          console.error('Failed to initialize slot game:', err);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initGame);
+      } else {
+        initGame();
+      }
+    })();
+  </script>
+</body>
+</html>
